@@ -69,6 +69,8 @@ jobs:
         path: ${{ steps.package.outputs.files }}
         if-no-files-found: error
         compression-level: 0
+    env:
+      TAG: v1.0.4
   verify-arm64:
     needs: build-release
     runs-on: windows-11-arm
