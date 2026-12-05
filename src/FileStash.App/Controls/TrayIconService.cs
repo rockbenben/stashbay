@@ -37,7 +37,7 @@ internal static class TrayIconService
         }
     }
 
-    public static TaskbarIcon Create(string instanceSuffix = "")
+    public static TaskbarIcon Create(string instanceSuffix = "", bool registerIcon = true)
     {
         var tray = (TaskbarIcon)Application.Current.FindResource("Tray");
 
@@ -72,6 +72,8 @@ internal static class TrayIconService
                     Serilog.Log.Warning(ex, "Failed to load the tray icon resource");
                 }
             }
+
+            if (!registerIcon) return tray;
 
             try
             {

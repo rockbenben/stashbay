@@ -107,19 +107,14 @@ internal static class SmokeRunner
 
             // 托盘断言：ForceCreate 漏掉的症状是"应用照常跑、热键照常用，就是托盘里什么都没有"，
             // 而 smoke 默认抓不到（那两个开关按惯例挂在托盘初始化之前就 return 了）。
-            if (!TrayIconService.IsTaskbarAvailable)
+            bool verifyShellTray = Environment.GetEnvironmentVariable("WPF_SMOKE_NO_TRAY") != "1"
+                && TrayIconService.IsTaskbarAvailable;
+            using (var tray = TrayIconService.Create(registerIcon: verifyShellTray))
             {
-                Serilog.Log.Information("smoke: 当前会话未检测到任务栏窗口（Shell_TrayWnd），跳过托盘创建断言");
-            }
-            else
-            {
-                var tray = TrayIconService.Create();
-                if (!tray.IsCreated)
-                {
+                if (tray.Icon is null)
+                    throw new InvalidOperationException("Tray icon resource did not resolve.");
+                if (verifyShellTray && !tray.IsCreated)
                     throw new InvalidOperationException("Tray: ForceCreate 后仍未创建");
-                }
-
-                tray.Dispose();
             }
 
             // 自查途中冒出来的错误（App.ShowError 记的）也算失败：
