@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FileStash.App.Controls;
@@ -728,12 +727,17 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public async Task RemoveExportedItemsAsync(IReadOnlyList<string> itemIds)
+    public async Task RemoveDeliveredSnapshotsAsync(IReadOnlyList<StashItem> snapshots)
     {
-        if (itemIds.Count == 0) return;
-        await _stash.RemoveItemsAsync(itemIds.ToArray());
-        await LoadGroupsAsync(loadSelection: false);
-        await LoadItemsAsync(SelectedGroup);
+        if (snapshots.Count == 0) return;
+        await _addLock.WaitAsync();
+        try
+        {
+            await _stash.RemoveDeliveredSnapshotsAsync(snapshots);
+            await LoadGroupsAsync(loadSelection: false);
+            await LoadItemsAsync(SelectedGroup);
+        }
+        finally { _addLock.Release(); }
     }
 
     [RelayCommand]
@@ -1167,7 +1171,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (dialog.ShowDialog() == true && dialog.Result is not null)
             {
-                await ShowResultAsync(dialog.Result, plan, targets, consume);
+                await ShowResultAsync(dialog.Result, targets, consume);
             }
 
             return;
@@ -1184,7 +1188,7 @@ public sealed partial class MainViewModel : ObservableObject
             });
 
             var operation = await _executor.ExecuteAsync(plan, progress, CancellationToken.None);
-            await ShowResultAsync(operation, plan, targets, consume);
+            await ShowResultAsync(operation, targets, consume);
         }
         finally
         {
@@ -1322,7 +1326,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (dialog.ShowDialog() == true && dialog.Result is not null)
         {
-            await ShowResultAsync(dialog.Result, plan, items, consume);
+            await ShowResultAsync(dialog.Result, items, consume);
         }
     }
 
@@ -1360,7 +1364,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (dialog.ShowDialog() == true && dialog.Result is not null)
             {
-                await ShowResultAsync(dialog.Result, plan, items, consume);
+                await ShowResultAsync(dialog.Result, items, consume);
             }
 
             return;
@@ -1377,7 +1381,7 @@ public sealed partial class MainViewModel : ObservableObject
             });
 
             var operation = await _executor.ExecuteAsync(plan, progress, CancellationToken.None);
-            await ShowResultAsync(operation, plan, items, consume);
+            await ShowResultAsync(operation, items, consume);
         }
         finally
         {
@@ -1418,14 +1422,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The current transit queue is drained; the owning compact window can dismiss.</summary>
     public event Action? RestoreSucceeded;
 
-    private async Task ShowResultAsync(Operation operation, ApplyPlan plan,
-        IReadOnlyList<StashItem> targets, bool consume)
+    private async Task ShowResultAsync(Operation operation, IReadOnlyList<StashItem> targets, bool consume)
     {
         var originalGroupId = targets.FirstOrDefault()?.GroupId;
         var selectedAtCompletion = SelectedGroup?.Id;
         var entries = await _operationEntries.GetByOperationAsync(operation.Id, CancellationToken.None);
         if (consume && operation.Status == OperationStatus.Succeeded)
-            await ConsumeRestoredItemsAsync(plan, targets);
+            await RemoveDeliveredSnapshotsAsync(targets.Where(item => operation.DeliveredItemIds.Contains(item.Id)).ToArray());
 
         if (!App.InSmoke && Application.Current?.Dispatcher.CheckAccess() == true)
         {
@@ -1437,34 +1440,6 @@ public sealed partial class MainViewModel : ObservableObject
             && selectedAtCompletion == originalGroupId
             && (await _items.GetByGroupAsync(originalGroupId, CancellationToken.None)).Count == 0)
             RestoreSucceeded?.Invoke();
-    }
-
-    private async Task ConsumeRestoredItemsAsync(ApplyPlan plan, IReadOnlyList<StashItem> targets)
-    {
-        // A skipped conflict is still pending work. Identical files are already delivered.
-        var delivered = targets.Where(item =>
-        {
-            var planned = plan.Entries.Where(entry => entry.ItemId == item.Id).ToArray();
-            return planned.Length > 0 && planned.All(entry =>
-                entry.State is not (PlannedState.Invalid or PlannedState.TypeConflict) &&
-                (entry.Action != PlannedAction.Skip || entry.State == PlannedState.Identical));
-        }).ToDictionary(item => item.Id);
-        if (delivered.Count == 0) return;
-
-        await _addLock.WaitAsync();
-        try
-        {
-            // Never consume a newer snapshot, an item moved to another shelf, or later additions.
-            var current = await _items.GetByIdsAsync(delivered.Keys.ToArray(), CancellationToken.None);
-            var ids = current.Where(item => delivered.TryGetValue(item.Id, out var captured)
-                    && item.GroupId == captured.GroupId && item.SnapshotAt == captured.SnapshotAt)
-                .Select(item => item.Id).ToArray();
-            if (ids.Length == 0) return;
-            await _stash.RemoveItemsAsync(ids);
-            await LoadGroupsAsync(loadSelection: false);
-            await LoadItemsAsync(SelectedGroup);
-        }
-        finally { _addLock.Release(); }
     }
 
     public async Task RefreshAfterGroupCleanupAsync()
@@ -1683,8 +1658,6 @@ public sealed partial class MainViewModel : ObservableObject
                     _ => string.Empty,
                 };
 
-                item.StatusBrush = FindBrush(status.State);
-                item.StatusBadgeBrush = FindBadgeBrush(status.State);
                 item.SourceState = status.State;
             }
         }
@@ -1698,31 +1671,5 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (ReferenceEquals(_sourceStatusCancellation, cancellation)) _sourceStatusCancellation = null;
         }
-    }
-
-    private static Brush? FindBrush(ItemSourceState state)
-    {
-        var key = state switch
-        {
-            ItemSourceState.Unchanged => "Brush.TextSecondary",
-            ItemSourceState.Modified => "Brush.Warning",
-            ItemSourceState.Missing => "Brush.Danger",
-            _ => "Brush.TextSecondary",
-        };
-
-        return Application.Current?.TryFindResource(key) as Brush;
-    }
-
-    private static Brush? FindBadgeBrush(ItemSourceState state)
-    {
-        var key = state switch
-        {
-            ItemSourceState.Unchanged => "Brush.SurfaceSunken",
-            ItemSourceState.Modified => "Brush.WarningSoft",
-            ItemSourceState.Missing => "Brush.DangerSoft",
-            _ => "Brush.SurfaceSunken",
-        };
-
-        return Application.Current?.TryFindResource(key) as Brush;
     }
 }

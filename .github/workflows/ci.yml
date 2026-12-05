@@ -56,13 +56,13 @@ jobs:
           if (-not $ok) { Get-Content $marker -Raw -ErrorAction SilentlyContinue; exit 1 }
           if ($p.ExitCode -and $p.ExitCode -ne 0) { exit 1 }
 
-  release:
+  build-release:
     if: github.ref_type == 'tag'
     needs: test
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
       artifact-metadata: write
@@ -171,6 +171,33 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
+      - name: Smoke installed application and uninstall
+        env:
+          STASHBAY_NO_SHELL_INTEGRATION: ''
+          INSTALLER: ${{ env.STASHBAY_INSTALLER }}
+        shell: pwsh
+        run: |
+          # Exercise the per-user installer in a fresh, non-elevated profile.
+          $stage = Join-Path ([Environment]::GetFolderPath('CommonDocuments')) ("StashBay-" + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -LiteralPath $env:INSTALLER -Destination "$stage/setup.exe"
+          Copy-Item -LiteralPath tools/test-installed-release.ps1,tools/test-release-smoke.ps1 -Destination $stage
+          $expected = (Get-FileHash 'artifacts/publish-x64/StashBay.exe').Hash
+          $name = 'wpf-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+          $password = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA!4') -AsPlainText -Force
+          $user = New-LocalUser -Name $name -Password $password
+          try {
+            $group = Get-LocalGroup -SID 'S-1-5-32-545'
+            if ($user.SID -notin (Get-LocalGroupMember -Group $group).SID) { Add-LocalGroupMember -Group $group -Member $user }
+            icacls $stage /grant "*$($user.SID):(OI)(CI)RX"
+            if ($LASTEXITCODE) { throw 'Could not grant the test account read access' }
+            $credential = [pscredential]::new("$env:COMPUTERNAME\$name", $password)
+            $log = Join-Path $env:RUNNER_TEMP 'installer-smoke'
+            $arguments = '-NoProfile -NonInteractive -File "./test-installed-release.ps1" -Installer "./setup.exe" -ExpectedHash ' + $expected
+            $test = Start-Process (Get-Command pwsh).Source -Credential $credential -LoadUserProfile -WorkingDirectory $stage -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err" -Wait -PassThru
+            Get-Content "$log.out","$log.err"
+            if ($test.ExitCode) { throw "Standard-user installer smoke exited $($test.ExitCode)" }
+          } finally { Remove-LocalUser -SID $user.SID }
       - name: Verify configured signatures
         if: vars.AZURE_CLIENT_ID != ''
         shell: pwsh
@@ -182,6 +209,7 @@ jobs:
           }
 
       - name: Package + verify + SHA256
+        id: package
         shell: pwsh
         run: |
           ./tools/package-release.ps1 -AppName StashBay -Tag $env:TAG `
@@ -194,19 +222,30 @@ jobs:
         with:
           subject-checksums: SHA256SUMS.txt
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: ${{ steps.package.outputs.files }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [build-release, verify-arm64]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           draft: false
           make_latest: legacy
           fail_on_unmatched_files: true
-          files: |
-            StashBay-${{ github.ref_name }}-setup.exe
-            StashBay-${{ github.ref_name }}-win-x64.zip
-            StashBay-${{ github.ref_name }}-win-x64-needs-dotnet10.zip
-            StashBay-${{ github.ref_name }}-win-arm64.zip
-            StashBay-${{ github.ref_name }}-win-arm64-needs-dotnet10.zip
-            SHA256SUMS.txt
+          files: release-assets/*
           body: |
             **Which package? / 下载哪个？**
 
@@ -245,3 +284,48 @@ jobs:
           cut -c67- SHA256SUMS.txt | sort > ../checksummed-assets.txt
           diff -u ../expected-assets.txt ../checksummed-assets.txt
           sha256sum -c SHA256SUMS.txt
+
+  verify-arm64:
+    needs: build-release
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-smoke
+      - name: Smoke both native ARM64 packages
+        shell: pwsh
+        working-directory: release-smoke
+        run: |
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Expected native ARM64 Windows' }
+          $checksums = Get-Content -LiteralPath SHA256SUMS.txt
+          foreach ($form in '', '-needs-dotnet10') {
+            $zip = "StashBay-$env:TAG-win-arm64$form.zip"
+            $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($checksums -cnotcontains "$hash  $zip") { throw "Checksum mismatch: $zip" }
+            $root = [IO.Directory]::CreateTempSubdirectory('wpf-smoke-').FullName
+            $app = Join-Path $root 'app'
+            Expand-Archive -LiteralPath $zip -DestinationPath $app
+            $temp = (New-Item -ItemType Directory -Path (Join-Path $root 'temp')).FullName
+            $data = (New-Item -ItemType Directory -Path (Join-Path $root 'data')).FullName
+            $environment = @{ TEMP=$temp; TMP=$temp; APPDATA=$data; LOCALAPPDATA=$data; DOTNET_BUNDLE_EXTRACT_BASE_DIR=(Join-Path $root 'bundle') }
+            $environment.STASHBAY_HOME = $data
+            $environment.STASHBAY_NO_SHELL_INTEGRATION = '1'
+            $process = Start-Process (Join-Path $app 'StashBay.exe') -ArgumentList '--smoke' -WorkingDirectory $app -Environment $environment -PassThru -WindowStyle Hidden
+            if (-not $process.WaitForExit(90000)) { $process.Kill(); throw "Smoke timed out: $zip" }
+            $marker = Join-Path $temp 'filestash-smoke.txt'
+            if ($process.ExitCode -or -not (Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw).Trim() -ne 'OK') {
+              throw "Smoke failed: $zip"
+            }
+          }

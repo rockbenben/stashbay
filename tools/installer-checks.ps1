@@ -13,7 +13,7 @@
 
     用法示例：
       pwsh tools/installer-checks.ps1 -Compiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-          -CurrentPackages artifacts -BaselineRepository . -BaselinePackages artifacts
+          -CurrentPackages artifacts -BaselineRepository 'C:\build\previous\source' -BaselinePackages 'C:\build\previous\packages'
 #>
 [CmdletBinding()]
 param(
@@ -41,6 +41,9 @@ function Build-TestInstaller([string]$sourceRoot, [string]$packages, [string]$ve
     $text = $text.Replace('..\..\src\FileStash.App\Resources\app.ico', (Join-Path $sourceRoot 'src/FileStash.App/Resources/app.ico'))
     $text = $text.Replace('lang\ChineseSimplified.isl', (Join-Path $sourceRoot 'tools/installer/lang/ChineseSimplified.isl'))
     $text = $text.Replace('Source: "installed.mode"', ('Source: "' + (Join-Path $sourceRoot 'tools/installer/installed.mode') + '"'))
+    foreach ($include in 'setup-x64.isi', 'per-user-uninstall.isi') {
+        $text = $text.Replace(('#include "' + $include + '"'), ('#include "' + (Join-Path $sourceRoot "tools/installer/$include") + '"'))
+    }
     $text = $text.Replace('{userappdata}', (Join-Path $outRoot 'roaming'))
     $text = $text.Replace('{group}', (Join-Path $outRoot 'shortcuts'))
     $text = $text.Replace('{autodesktop}', (Join-Path $outRoot 'desktop'))
@@ -74,7 +77,7 @@ if (([Diagnostics.FileVersionInfo]::GetVersionInfo($current).ProductVersion).Tri
     throw 'Current installer has an unexpected upgrade version'
 }
 $results = @()
-foreach ($scenario in 'fresh', 'upgrade') {
+foreach ($scenario in 'fresh', 'upgrade', 'missing-app') {
     $install = Join-Path $outRoot $scenario
     $first = if ($scenario -eq 'upgrade') { $legacy } else { $current }
     $arguments = @('/CURRENTUSER', '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/TASKS=', "/DIR=$install")
@@ -82,6 +85,10 @@ foreach ($scenario in 'fresh', 'upgrade') {
     # A clean install writes no files to the legacy framework-dependent directory.
     New-Item -ItemType Directory -Force -Path "$install-needs-dotnet10" | Out-Null
     $sentinels = @((Join-Path $install 'user-notes.txt'), (Join-Path "$install-needs-dotnet10" 'user-notes.txt'), (Join-Path $outRoot "$scenario-neighbor.txt"))
+    foreach ($name in 'StashBay', 'FileStash') {
+        $settings = New-Item -ItemType Directory -Path (Join-Path $outRoot "roaming/$name") -Force
+        $sentinels += Join-Path $settings.FullName 'settings.json'
+    }
     foreach ($file in $sentinels) { [IO.File]::WriteAllText($file, 'User-owned content must survive') }
     if ($scenario -eq 'upgrade') { Run-TestProcess $current ($arguments + "/LOG=$outRoot/$scenario-update.log") }
     if (Test-Path -LiteralPath (Join-Path "$install-needs-dotnet10" 'e_sqlite3.dll')) {
@@ -89,7 +96,15 @@ foreach ($scenario in 'fresh', 'upgrade') {
     }
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $install 'StashBay.exe')).ProductVersion
     if ($version -ne $expectedApplicationVersion) { throw "Unexpected installed version: $version" }
-    Run-TestProcess (Join-Path $install 'unins000.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$outRoot/$scenario-uninstall.log")
+    if ($scenario -eq 'missing-app') { Remove-Item -LiteralPath (Join-Path $install 'StashBay.exe') }
+    $registration = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$testId}_is1"
+    $entry = Get-ItemProperty -LiteralPath $registration
+    $uninstaller = $entry.UninstallString.Trim('"')
+    if ((Get-Item -LiteralPath (Split-Path -Parent $uninstaller)).FullName -ne (Get-Item -LiteralPath $install).FullName) {
+        throw "Unexpected uninstall directory: $uninstaller"
+    }
+    Run-TestProcess $uninstaller @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$outRoot/$scenario-uninstall.log")
+    if (Test-Path -LiteralPath $registration) { throw "Uninstall registration remains: $scenario" }
     $preserved = @($sentinels | Where-Object { (Test-Path -LiteralPath $_) -and [IO.File]::ReadAllText($_) -eq 'User-owned content must survive' }).Count
     # Inno's final helper deletes its own temporary/uninstall files after the
     # parent process exits. Bound the wait rather than treating that as residue.

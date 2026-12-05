@@ -37,17 +37,17 @@ internal static class TrayIconService
         }
     }
 
-    public static TaskbarIcon Create()
+    public static TaskbarIcon Create(string instanceSuffix = "")
     {
         var tray = (TaskbarIcon)Application.Current.FindResource("Tray");
 
         if (!tray.IsCreated)
         {
-            // A smoke run can use the same executable as the resident app.
+            // A diagnostic or isolated run can use the same executable as the resident app.
             // Give its icon a separate ID so registration and disposal leave the resident icon alone.
-            if (App.InSmoke)
+            if (App.InSmoke || instanceSuffix.Length > 0)
             {
-                tray.Id = H.NotifyIcon.Core.TrayIcon.CreateUniqueGuidForProcessPath("smoke");
+                tray.Id = H.NotifyIcon.Core.TrayIcon.CreateUniqueGuidForProcessPath(App.InSmoke ? "smoke" : instanceSuffix);
             }
 
             // Load the ICO synchronously, selecting the native small-icon frame.

@@ -218,6 +218,7 @@
                 <Border x:Name="ShelfExportSurface" Grid.Row="1"
                         Background="Transparent" Cursor="Hand"
                         Margin="18,0,18,4" Focusable="True"
+                        FocusVisualStyle="{StaticResource FocusRing}"
                         KeyDown="OnShelfExportKeyDown"
                         MouseEnter="OnShelfStackHover" MouseLeave="OnShelfStackHover"
                         ToolTip="{x:Static app:Strings.DragAllTooltip}"
@@ -360,6 +361,7 @@
                                 </Grid>
                                 <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Width="24" Height="24" MinHeight="24" Padding="0" Margin="2,0,3,0"
                                         Command="{Binding ClearSearchCommand}"
+                                        Click="OnClearSearchClick"
                                         Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}"
                                         ToolTip="{x:Static app:Strings.ClearSearchTooltip}"
                                         AutomationProperties.Name="{x:Static app:Strings.ClearSearchTooltip}">
@@ -766,12 +768,10 @@
 
                                     <!-- 第 3 列：状态胶囊（悬停顶层暂存项时切换为快捷操作按钮） -->
                                     <Grid Grid.Column="3" VerticalAlignment="Center">
-                                        <Border HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                Background="{Binding StatusBadgeBackground}" CornerRadius="{DynamicResource Radius.Pill}" Padding="7,2"
+                                        <Border Tag="{Binding AsItem.SourceBadgeTone}" Padding="7,2"
                                                 Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
                                             <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Opacity" Value="1"/>
+                                                <Style TargetType="Border" BasedOn="{StaticResource StatusBadge}">
                                                     <Style.Triggers>
                                                         <MultiDataTrigger>
                                                             <MultiDataTrigger.Conditions>
@@ -784,8 +784,9 @@
                                                 </Style>
                                             </Border.Style>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center" Fill="{Binding StatusBrush}"/>
-                                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Foreground="{Binding StatusBrush}" FontWeight="Medium" Text="{Binding StatusText}"/>
+                                                <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                         Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
+                                                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" Text="{Binding StatusText}"/>
                                             </StackPanel>
                                         </Border>
 
@@ -860,7 +861,7 @@
                     <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                                 Visibility="{Binding HasSearchNoMatches, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{x:Static app:Strings.SearchNoMatches}" Style="{StaticResource Text.Title}" Foreground="{DynamicResource Brush.TextSecondary}" HorizontalAlignment="Center"/>
-                        <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="{x:Static app:Strings.ClearSearchTooltip}" Command="{Binding ClearSearchCommand}"/>
+                        <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="{x:Static app:Strings.ClearSearchTooltip}" Command="{Binding ClearSearchCommand}" Click="OnClearSearchClick"/>
                     </StackPanel>
 
                     <!-- 空台面：托盘货架风格空态引导 -->

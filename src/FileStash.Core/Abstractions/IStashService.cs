@@ -49,6 +49,9 @@ public interface IStashService
     /// <summary>从暂存箱中批量移除指定的暂存项。</summary>
     Task RemoveItemsAsync(IReadOnlyList<string> itemIds);
 
+    /// <summary>交付后只移除仍在原组且版本与交付时一致的快照。</summary>
+    Task RemoveDeliveredSnapshotsAsync(IReadOnlyList<StashItem> snapshots);
+
     /// <summary>将暂存项移动到目标暂存组中。</summary>
     Task MoveItemsAsync(IReadOnlyList<string> itemIds, string targetGroupId);
 

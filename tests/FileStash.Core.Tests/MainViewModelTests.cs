@@ -193,6 +193,39 @@ public sealed class MainViewModelTests : IAsyncLifetime
         Assert.Equal("already delivered", await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData("edit")]
+    [InlineData("delete")]
+    [InlineData("zone")]
+    public async Task CompactRestoreKeepsSnapshotWhenIdenticalTargetChangesAfterPreview(string change)
+    {
+        await _viewModel.InitializeAsync();
+        var source = _workspace.CreateFile("inbox/a.txt", "snapshot");
+        var target = _workspace.CreateFile("out/a.txt", "snapshot");
+        await _viewModel.AddPathsAsync([source]);
+        var executor = (IApplyExecutor)Dependency("_executor");
+        async Task<Operation> ChangeThenExecute(ApplyPlan plan, IProgress<ProgressInfo>? progress, CancellationToken ct)
+        {
+            Assert.Equal(PlannedState.Identical, Assert.Single(plan.Entries).State);
+            if (change == "delete") File.Delete(target);
+            else if (change == "zone") await ZoneIdentifier.WriteAsync(target, new byte[] { 1 }, ct);
+            else await File.WriteAllTextAsync(target, "modified", ct);
+            return await executor.ExecuteAsync(plan, progress, ct);
+        }
+        ReplaceDependency("_executor", Proxy<IApplyExecutor>((method, args) =>
+            method.Name == nameof(IApplyExecutor.ExecuteAsync)
+                ? ChangeThenExecute((ApplyPlan)args![0]!, (IProgress<ProgressInfo>?)args[1], (CancellationToken)args[2]!)
+                : method.Invoke(executor, args)));
+        _viewModel.TargetMode = TargetMode.SpecifiedPath;
+        _viewModel.TargetPath = Path.GetDirectoryName(target)!;
+        _viewModel.ConflictPolicy = ConflictPolicy.Skip;
+        await _viewModel.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(Path.GetFullPath(source), Assert.Single(_viewModel.Items).Item.SourcePath);
+        var history = (IOperationRepository)Dependency("_operations");
+        Assert.Equal(OperationStatus.PartiallyFailed, Assert.Single(await history.GetAllAsync(TestContext.Current.CancellationToken)).Status);
+    }
+
     [Fact]
     public async Task EmptyTemporaryGroupIsRemovedFromSidebarAndSelectionFallsBackToDefault()
     {
@@ -459,21 +492,55 @@ public sealed class MainViewModelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task BulkDragRemovalMustUseCapturedIdsAfterSwitchingGroup()
+    public async Task BulkDragRemovalMustUseCapturedSnapshotsAfterSwitchingGroup()
     {
         await _viewModel.InitializeAsync();
         await _viewModel.SelectGroupAsync("A");
         await _viewModel.AddPathsAsync([_workspace.CreateFile("export.txt", "export")]);
         var exportedGroup = _viewModel.SelectedGroup!.Id;
-        var exportedIds = _viewModel.Items.Select(item => item.Id).ToArray();
+        var exported = _viewModel.Items.Select(item => item.Item).ToArray();
         await _viewModel.SelectGroupAsync("B");
         await _viewModel.AddPathsAsync([_workspace.CreateFile("keep.txt", "keep")]);
         var selectedGroup = _viewModel.SelectedGroup!.Id;
-        await _viewModel.RemoveExportedItemsAsync(exportedIds);
+        await _viewModel.RemoveDeliveredSnapshotsAsync(exported);
         Assert.Equal(selectedGroup, _viewModel.SelectedGroup!.Id);
         Assert.Equal("keep.txt", Assert.Single(_viewModel.Items).DisplayName);
         var repository = new StashItemRepository(_workspace.ConnectionFactory);
         Assert.Empty(await repository.GetByGroupAsync(exportedGroup, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportCompletionKeepsSnapshotsRefreshedOrMovedByAnotherWindow(bool move)
+    {
+        await _viewModel.InitializeAsync();
+        var source = _workspace.CreateFile("snapshot.txt", "first");
+        await _viewModel.AddPathsAsync([source, _workspace.CreateFile("delivered.txt", "delivered")]);
+        var captured = _viewModel.Items.Select(item => item.Item).ToArray();
+        var paths = await _viewModel.MaterializeForDragAsync(captured);
+        var changed = captured.Single(item => item.SourcePath == source);
+        var stash = (IStashService)Dependency("_stash");
+        var ct = TestContext.Current.CancellationToken;
+        var group = changed.GroupId;
+        if (move)
+        {
+            group = (await stash.CreateGroupAsync("destination")).Id;
+            await stash.MoveItemsAsync([changed.Id], group);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(source, "second", ct);
+            await stash.RefreshSnapshotAsync([changed.Id], null, ct);
+        }
+
+        await _viewModel.RemoveDeliveredSnapshotsAsync(captured);
+
+        var items = (IStashItemRepository)Dependency("_items");
+        var pending = Assert.Single(await items.GetByIdsAsync(captured.Select(item => item.Id).ToArray(), ct));
+        Assert.Equal(changed.Id, pending.Id);
+        Assert.Equal(group, pending.GroupId);
+        Assert.Equal("first", await File.ReadAllTextAsync(paths.Single(path => Path.GetFileName(path) == "snapshot.txt"), ct));
     }
 
     [Fact]
@@ -485,7 +552,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
         {
             if (args.Action == NotifyCollectionChangedAction.Reset) resets++;
         };
-        await _viewModel.RemoveExportedItemsAsync([]);
+        await _viewModel.RemoveDeliveredSnapshotsAsync([]);
         Assert.Equal(0, resets);
     }
 
@@ -496,7 +563,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
         SimulateListBoxSelectionBinding(_viewModel);
         var files = Enumerable.Range(0, 10).Select(index => _workspace.CreateFile(index + ".txt", "file")).ToArray();
         await _viewModel.AddPathsAsync(files);
-        var exported = _viewModel.Items.Take(8).Select(item => item.Id).ToArray();
+        var exported = _viewModel.Items.Take(8).Select(item => item.Item).ToArray();
         var survivors = _viewModel.Items.Skip(8).Select(item => item.Id).Order().ToArray();
         var groupRefreshes = 0;
         var itemLoads = 0;
@@ -505,7 +572,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
             if (e.Action == NotifyCollectionChangedAction.Reset) groupRefreshes++;
         };
         _viewModel.RepositoriesChanged += _ => itemLoads++;
-        await _viewModel.RemoveExportedItemsAsync(exported);
+        await _viewModel.RemoveDeliveredSnapshotsAsync(exported);
         Assert.Equal(survivors, _viewModel.Items.Select(item => item.Id).Order());
         Assert.Equal(1, groupRefreshes);
         Assert.Equal(1, itemLoads);

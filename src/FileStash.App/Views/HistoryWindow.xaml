@@ -79,8 +79,8 @@
                         <DataGridTemplateColumn Header="{x:Static app:Strings.ColumnStatus}" Width="112">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{Binding StatusBackground}" CornerRadius="{DynamicResource Radius.Pill}" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusForeground}" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
+                                    <Border Style="{StaticResource StatusBadge}" Tag="{Binding StatusTone}">
+                                        <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -132,8 +132,8 @@
                         <DataGridTemplateColumn Header="{x:Static app:Strings.ColumnResult}" Width="96">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{Binding ActionBackground}" CornerRadius="{DynamicResource Radius.Pill}" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ActionText}" Foreground="{Binding ActionForeground}" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActionText}" />
+                                    <Border Style="{StaticResource StatusBadge}" Tag="{Binding ActionTone}">
+                                        <TextBlock Text="{Binding ActionText}" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActionText}" />
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

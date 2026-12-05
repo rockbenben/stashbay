@@ -29,12 +29,6 @@ public abstract partial class TreeRowViewModel : ObservableObject
 
     public virtual string AddedText => string.Empty;
 
-    /// <summary>状态列的前景色。</summary>
-    public virtual Brush? StatusBrush => null;
-
-    /// <summary>状态胶囊的背景色。</summary>
-    public virtual Brush? StatusBadgeBackground => null;
-
     public virtual ImageSource? FileIcon => null;
 
     public virtual bool IsFolder => false;
@@ -116,24 +110,21 @@ public sealed partial class ItemViewModel : TreeRowViewModel
     /// <summary>算出来的源状态本身（名字要据此变暗，不能只靠一颗点）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSourceMissing))]
+    [NotifyPropertyChangedFor(nameof(SourceBadgeTone))]
     private ItemSourceState? _sourceState;
 
     public bool IsSourceMissing => SourceState == ItemSourceState.Missing;
 
+    public BadgeTone SourceBadgeTone => SourceState switch
+    {
+        ItemSourceState.Modified => BadgeTone.Warning,
+        ItemSourceState.Missing => BadgeTone.Danger,
+        _ => BadgeTone.Neutral,
+    };
+
     public override bool IsItemRow => true;
 
     public override ItemViewModel? AsItem => this;
-
-    /// <summary>源状态对应的颜色。</summary>
-    [ObservableProperty]
-    private Brush? _statusBrush;
-
-    /// <summary>源状态胶囊背景色。</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusBadgeBackground))]
-    private Brush? _statusBadgeBrush;
-
-    public override Brush? StatusBadgeBackground => StatusBadgeBrush;
 
     /// <summary>文件夹默认展开。</summary>
     [ObservableProperty]

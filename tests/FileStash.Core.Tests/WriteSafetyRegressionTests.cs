@@ -128,6 +128,29 @@ public sealed class WriteSafetyRegressionTests : IAsyncLifetime
         Assert.Equal("old", File.ReadAllText(Path.Combine(_context.Workspace.Root, "out/b.txt")));
     }
 
+    [Fact]
+    public async Task RestoreReportsOnlyItemsFullyDeliveredByTheExecutedPlan()
+    {
+        var first = await AddAsync("src/report.txt", "first");
+        var folder = Path.GetDirectoryName(_context.Workspace.CreateFile("folder/second.txt", "second"))!;
+        _context.Workspace.CreateFile("folder/other.txt", "other");
+        var second = Assert.Single((await _context.Stash.AddAsync(first.GroupId, [folder], null, _ct)).Added);
+        var original = _context.Workspace.CreateFile("out/report.txt", "original");
+        var plan = await PlanAsync(first, second);
+        var renamed = plan.Entries.Single(entry => entry.ItemId == first.Id);
+        renamed.Action = PlannedAction.Rename;
+        // Simulate a caller submitting two writes to the same final destination.
+        plan.Entries.Single(entry => entry.SourceDisplayPath!.StartsWith("second.txt")).TargetPath = renamed.TargetPath;
+
+        var result = await _context.Executor.ExecuteAsync(plan, null, _ct);
+
+        Assert.Equal(OperationStatus.Succeeded, result.Status);
+        Assert.Equal(first.Id, Assert.Single(result.DeliveredItemIds));
+        Assert.Equal("original", File.ReadAllText(original));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(_context.Workspace.Root, "out/report (2).txt")));
+        Assert.Equal("other", File.ReadAllText(Path.Combine(_context.Workspace.Root, "out/other.txt")));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

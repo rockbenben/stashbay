@@ -160,6 +160,35 @@ public sealed class ShelfLifetimeTests
         Assert.Equal("keep", File.ReadAllText(file));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedTemporaryGroupCleanupRollsBackTheEntireBatch(bool move)
+    {
+        using var context = new ApplyTestContext();
+        var ct = TestContext.Current.CancellationToken;
+        await context.Migrator.MigrateAsync(ct);
+        var source = await context.Stash.CreateGroupAsync("source", StashGroupKind.Temporary);
+        var target = await context.CreateGroupAsync();
+        var files = new[] { context.Workspace.CreateFile("a.txt", "a"), context.Workspace.CreateFile("b.txt", "b") };
+        var added = await context.Stash.AddAsync(source.Id, files, null, ct);
+        var ids = added.Added.Select(item => item.Id).ToArray();
+        await using var connection = await context.Workspace.ConnectionFactory.OpenAsync(ct);
+        await connection.ExecuteAsync(new CommandDefinition("""
+            CREATE TRIGGER fail_cleanup BEFORE DELETE ON StashGroup
+            BEGIN SELECT RAISE(ABORT, 'cleanup interrupted'); END;
+            """, cancellationToken: ct));
+
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => move
+            ? context.Stash.MoveItemsAsync(ids, target)
+            : context.Stash.RemoveItemsAsync(ids));
+
+        Assert.Equal(ids.Order(), (await context.Items.GetByGroupAsync(source.Id, ct)).Select(item => item.Id).Order());
+        Assert.Empty(await context.Items.GetByGroupAsync(target, ct));
+        foreach (var id in ids)
+            Assert.Single(await context.Entries.GetByItemAsync(id, ct));
+    }
+
     [Fact]
     public async Task LegacyAdoptionRecognizesOnlyOldGeneratedNamesAndProtectsRenamedDefaults()
     {

@@ -85,6 +85,7 @@ public sealed partial class ApplyExecutor : IApplyExecutor
 
         var total = plan.Entries.Count;
         var done = 0;
+        var deliveredItems = plan.Entries.Select(entry => entry.ItemId).OfType<string>().ToHashSet();
 
         var journal = plan.Entries.Select(planned => new OperationEntry
         {
@@ -138,6 +139,10 @@ public sealed partial class ApplyExecutor : IApplyExecutor
                     break;
                 case EntryResult.Skipped:
                     skipped++;
+                    // An identical file was verified in place. An empty folder may already exist.
+                    var delivered = planned.State == PlannedState.Identical && planned.Action == PlannedAction.Skip
+                        || planned.IsDirectory && planned.State == PlannedState.New && planned.Action == PlannedAction.Create;
+                    if (!delivered && planned.ItemId is not null) deliveredItems.Remove(planned.ItemId);
                     break;
                 case EntryResult.Failed:
                     failed++;
@@ -159,6 +164,7 @@ public sealed partial class ApplyExecutor : IApplyExecutor
                 ? OperationStatus.PartiallyFailed
                 : OperationStatus.Succeeded;
         operation.Summary = BuildSummary(created, overwritten, skipped, failed);
+        if (operation.Status == OperationStatus.Succeeded) operation.DeliveredItemIds = deliveredItems;
 
         await _operations.UpdateAsync(operation, CancellationToken.None);
 
@@ -234,7 +240,8 @@ public sealed partial class ApplyExecutor : IApplyExecutor
         };
         entry.Error = null;
         var committedAction = entry.Action;
-        if (planned.Action == PlannedAction.Skip
+        var skipIdentical = planned.Action == PlannedAction.Skip && planned.State == PlannedState.Identical;
+        if ((planned.Action == PlannedAction.Skip && !skipIdentical)
             || planned.State is PlannedState.Invalid or PlannedState.TypeConflict
             || (planned.Action == PlannedAction.Overwrite && planned.State == PlannedState.New))
         {
@@ -274,16 +281,18 @@ public sealed partial class ApplyExecutor : IApplyExecutor
         try
         {
             using var targetGuard = _writer.GuardTarget(planned.TargetPath);
-            if (planned.Action == PlannedAction.Overwrite && !File.Exists(planned.TargetPath))
-                throw new FileNotFoundException(Strings.Format(Strings.TargetMissing, planned.TargetPath));
-            if (planned.Action == PlannedAction.Overwrite
-                && (planned.ExpectedTargetSha256 is null || !string.Equals(await HashUtil.ComputeFileSha256Async(planned.TargetPath, ct),
-                    planned.ExpectedTargetSha256, StringComparison.OrdinalIgnoreCase)))
-                throw new IOException(Strings.UncommittedChangesWarning);
-            if (planned.Action == PlannedAction.Overwrite
-                && !ZoneIdentifier.Matches(await ZoneIdentifier.ReadAsync(planned.TargetPath, ct),
-                    planned.ExpectedTargetZoneIdentifier))
-                throw new IOException(Strings.UncommittedChangesWarning);
+            if (planned.Action == PlannedAction.Overwrite || skipIdentical)
+            {
+                if (!File.Exists(planned.TargetPath))
+                    throw new FileNotFoundException(Strings.Format(Strings.TargetMissing, planned.TargetPath));
+                if (planned.ExpectedTargetSha256 is null
+                    || !string.Equals(await HashUtil.ComputeFileSha256Async(planned.TargetPath, ct),
+                        planned.ExpectedTargetSha256, StringComparison.OrdinalIgnoreCase)
+                    || !ZoneIdentifier.Matches(await ZoneIdentifier.ReadAsync(planned.TargetPath, ct),
+                        planned.ExpectedTargetZoneIdentifier))
+                    throw new IOException(Strings.Format(Strings.FileModifiedNotRestored, planned.TargetPath));
+                if (skipIdentical) return (entry, false);
+            }
 
             // 父目录（新建的要记进历史，撤销时删掉）
             EnsureDirectory(directory, entries, operationId);

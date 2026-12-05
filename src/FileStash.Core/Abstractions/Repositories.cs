@@ -54,8 +54,11 @@ public interface IStashItemRepository
     /// <summary>删除单个暂存项。</summary>
     Task DeleteAsync(string id, CancellationToken ct);
 
-    /// <summary>批量删除暂存项。</summary>
-    Task DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct);
+    /// <summary>批量删除暂存项并回收清空的临时组，返回是否有组被回收。</summary>
+    Task<bool> DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct);
+
+    /// <summary>批量移动暂存项并回收清空的临时组，返回是否有组被回收。</summary>
+    Task<bool> MoveManyAsync(IReadOnlyList<string> ids, string targetGroupId, CancellationToken ct);
 }
 
 /// <summary>快照条目仓储：管理暂存项展开后的具体文件/空目录快照。</summary>

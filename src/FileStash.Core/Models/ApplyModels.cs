@@ -25,6 +25,10 @@ public sealed class PlannedEntry : System.ComponentModel.INotifyPropertyChanged
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     private string _targetPath = string.Empty;
     private string? _originalTargetPath;
+    private string? _reservedRenamePath;
+
+    internal HashSet<string>? ReservedTargetPaths { private get; init; }
+
     public required string TargetPath
     {
         get => _targetPath;
@@ -49,10 +53,15 @@ public sealed class PlannedEntry : System.ComponentModel.INotifyPropertyChanged
         get => _action;
         set
         {
-            if (_action == PlannedAction.Rename && value != PlannedAction.Rename)
+            if (_action == value) return;
+            if (_action == PlannedAction.Rename && _reservedRenamePath is not null)
+            {
+                ReservedTargetPaths?.Remove(_reservedRenamePath);
+                _reservedRenamePath = null;
                 TargetPath = _originalTargetPath!;
-            if (value == PlannedAction.Rename && _action != PlannedAction.Rename
-                && File.Exists(TargetPath))
+            }
+            if (value == PlannedAction.Rename && _originalTargetPath is not null
+                && (State == PlannedState.Overwrite || File.Exists(TargetPath)))
             {
                 var directory = Path.GetDirectoryName(TargetPath)!;
                 var name = Path.GetFileNameWithoutExtension(TargetPath);
@@ -63,16 +72,24 @@ public sealed class PlannedEntry : System.ComponentModel.INotifyPropertyChanged
                 {
                     candidate = Path.Combine(directory, $"{name} ({index++}){extension}");
                 }
-                while (File.Exists(candidate) || Directory.Exists(candidate));
+                while (ReservedTargetPaths?.Contains(candidate) == true || File.Exists(candidate) || Directory.Exists(candidate));
+                ReservedTargetPaths?.Add(candidate);
+                _reservedRenamePath = candidate;
                 TargetPath = candidate;
             }
             _action = value;
             PropertyChanged?.Invoke(this, new(nameof(Action)));
+            PropertyChanged?.Invoke(this, new(nameof(Warning)));
         }
     }
 
     /// <summary>如"目标有未提交改动"、"只读文件"。</summary>
-    public string? Warning { get; set; }
+    public string? Warning
+    {
+        get => _reservedRenamePath is null ? field
+            : Strings.Format(Strings.RenameTargetWarning, Path.GetFileName(_reservedRenamePath));
+        set;
+    }
 
     /// <summary>所属的暂存项（预览界面显示用）。</summary>
     public string? ItemId { get; init; }
@@ -142,12 +159,12 @@ public sealed record RetryEntry(long Id, string TargetPath, PlannedAction Action
     byte[]? ZoneIdentifier = null, byte[]? CurrentZoneIdentifier = null);
 
 // Execution owns these values. No mutable preview or snapshot objects cross this boundary.
-internal sealed record ExecutionEntry(string TargetPath, PlannedAction Action, PlannedState State,
+internal sealed record ExecutionEntry(string? ItemId, string TargetPath, PlannedAction Action, PlannedState State,
     string? Sha256, bool IsDirectory, string? ExpectedTargetSha256, bool RequireBackup,
     byte[]? ZoneIdentifier, byte[]? ExpectedTargetZoneIdentifier)
 {
     public static ExecutionEntry Capture(PlannedEntry entry) => new(
-        Path.GetFullPath(entry.TargetPath), entry.Action, entry.State, entry.Source.Sha256,
+        entry.ItemId, Path.GetFullPath(entry.TargetPath), entry.Action, entry.State, entry.Source.Sha256,
         entry.Source.IsDirectory, entry.ExpectedTargetSha256, entry.RequireBackup,
         entry.Source.ZoneIdentifier?.ToArray(), entry.ExpectedTargetZoneIdentifier?.ToArray());
 }

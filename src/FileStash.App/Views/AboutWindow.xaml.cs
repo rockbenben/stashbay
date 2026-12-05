@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using System.IO;
 using System.Reflection;
 using System.Windows;
 using FileStash.App.Resources;
+using FileStash.Core.Abstractions;
 using FileStash.Core.Utils;
 
 namespace FileStash.App.Views;
@@ -12,7 +12,7 @@ public partial class AboutWindow : Window
 {
     private readonly string _fullVersion;
 
-    public AboutWindow()
+    public AboutWindow(IGitService git)
     {
         InitializeComponent();
 
@@ -27,22 +27,7 @@ public partial class AboutWindow : Window
 
         RuntimeText.Text = Strings.Format(Strings.RuntimeLabel, Environment.Version);
 
-        try
-        {
-            var process = Environment.ProcessPath;
-            var gitAvailable = !string.IsNullOrEmpty(process)
-                && File.Exists(Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                    "Git",
-                    "cmd",
-                    "git.exe"));
-
-            GitText.Text = gitAvailable ? Strings.GitFound : Strings.GitMissing;
-        }
-        catch (IOException)
-        {
-            GitText.Text = Strings.GitUnknown;
-        }
+        GitText.Text = git.IsAvailable ? Strings.GitFound : Strings.GitMissing;
 
         var paths = new AppPaths();
         DataText.Text = Strings.Format(Strings.DataDirectoryLabel, paths.RootDirectory);

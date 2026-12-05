@@ -548,7 +548,7 @@ public partial class MainWindow : Window
                         fade.Completed += async (_, _) =>
                         {
                             container.Opacity = 1.0;
-                            await ViewModel.RemoveItemDirectCommand.ExecuteAsync(item);
+                            await ViewModel.RemoveDeliveredSnapshotsAsync([item.Item]);
                             CheckAutoDismiss();
                         };
                         container.BeginAnimation(UIElement.OpacityProperty, fade);
@@ -556,7 +556,7 @@ public partial class MainWindow : Window
                     else
                     {
                         if (container is not null) container.Opacity = 1;
-                        await ViewModel.RemoveItemDirectCommand.ExecuteAsync(item);
+                        await ViewModel.RemoveDeliveredSnapshotsAsync([item.Item]);
                         CheckAutoDismiss();
                     }
                 }
@@ -638,6 +638,8 @@ public partial class MainWindow : Window
             });
         }
     }
+
+    private void OnClearSearchClick(object sender, RoutedEventArgs e) => SearchInputBox.Focus();
 
     private void OnShelfExportKeyDown(object sender, KeyEventArgs e)
     {
@@ -813,8 +815,8 @@ public partial class MainWindow : Window
         _preparingDragAll = true;
         try
         {
-            var exportedItems = ViewModel.Items.ToList();
-            var paths = await ViewModel.MaterializeForDragAsync(exportedItems.Select(item => item.Item).ToList());
+            var exportedItems = ViewModel.Items.Select(item => item.Item).ToArray();
+            var paths = await ViewModel.MaterializeForDragAsync(exportedItems);
             if (paths.Count == 0)
             {
                 return;
@@ -829,7 +831,7 @@ public partial class MainWindow : Window
             {
                 if (_settings.Current.RemoveAfterDragExport)
                 {
-                    await ViewModel.RemoveExportedItemsAsync(exportedItems.Select(item => item.Id).ToArray());
+                    await ViewModel.RemoveDeliveredSnapshotsAsync(exportedItems);
                     CheckAutoDismiss();
                 }
             }

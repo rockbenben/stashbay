@@ -44,6 +44,7 @@ public sealed class ApplyPlanner : IApplyPlanner
         var fileCount = sources.Count(pair => !pair.Entry.IsDirectory);
         var context = new PathMapper.MappingContext { SingleFile = fileCount == 1 };
         var treatAsFileNameNotAllowed = target.TreatTargetAsFileName && fileCount > 1;
+        var reservedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // 3. 有未提交改动的目标文件（提前查一次，git status 不便宜）
         var dirtyPaths = await GetDirtyPathsAsync(items, ct);
@@ -56,6 +57,7 @@ public sealed class ApplyPlanner : IApplyPlanner
             ct.ThrowIfCancellationRequested();
 
             var targetPath = _mapper.Map(item, entry, target, context);
+            reservedTargets.Add(targetPath);
             var state = PlannedState.New;
             string? targetHash = null;
             byte[]? targetZone = null;
@@ -74,7 +76,6 @@ public sealed class ApplyPlanner : IApplyPlanner
                 (state, targetHash, targetZone) = await InspectTargetAsync(targetPath, entry, ct);
             }
 
-            var action = DetermineAction(state, policy, skipIdentical);
             var sourcePath = Path.Combine(item.RootPath, entry.RelativePath);
             var sourceName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourcePath));
             if (sourceName.Length == 0) sourceName = item.DisplayName;
@@ -85,10 +86,10 @@ public sealed class ApplyPlanner : IApplyPlanner
             {
                 Source = entry,
                 TargetPath = targetPath,
+                ReservedTargetPaths = reservedTargets,
                 State = state,
                 ExpectedTargetSha256 = targetHash,
                 ExpectedTargetZoneIdentifier = targetZone,
-                Action = action,
                 Warning = BuildWarning(targetPath, state),
                 ItemId = item.Id,
                 SourcePath = sourcePath,
@@ -104,17 +105,15 @@ public sealed class ApplyPlanner : IApplyPlanner
                 plannedEntry.Warning = Strings.UncommittedChangesWarning;
             }
 
-            // Rename：目标名递增到不存在的那个
-            if (action == PlannedAction.Rename)
-            {
-                plannedEntry.TargetPath = NextAvailableName(targetPath);
-                plannedEntry.Warning = Strings.Format(Strings.RenameTargetWarning, Path.GetFileName(plannedEntry.TargetPath));
-            }
-
             planned.Add(plannedEntry);
         }
 
-        // 4. 同一目标出现两次：后者标为 Invalid
+        // Reserve every original destination before allocating names for renamed files.
+        foreach (var entry in planned)
+        {
+            ct.ThrowIfCancellationRequested();
+            entry.Action = DetermineAction(entry.State, policy, skipIdentical);
+        }
         MarkDuplicateTargets(planned);
 
         // 5. Git 上下文
@@ -227,6 +226,8 @@ public sealed class ApplyPlanner : IApplyPlanner
             return (entry.IsDirectory ? PlannedState.New : PlannedState.TypeConflict, null, null);
         if (!File.Exists(targetPath))
             return (PlannedState.New, null, null);
+        if (entry.IsDirectory)
+            return (PlannedState.TypeConflict, null, null);
 
         var size = new FileInfo(targetPath).Length;
         // Classification and the approval witness must use the same observation.
@@ -327,23 +328,5 @@ public sealed class ApplyPlanner : IApplyPlanner
             .FirstOrDefault(branch => !string.IsNullOrEmpty(branch));
 
         return new GitContext(repoRoot, sourceBranch, currentBranch);
-    }
-
-    /// <summary>name (2).ext、name (3).ext …… 直到那个名字不存在。</summary>
-    private static string NextAvailableName(string path)
-    {
-        var directory = Path.GetDirectoryName(path) ?? string.Empty;
-        var name = Path.GetFileNameWithoutExtension(path);
-        var extension = Path.GetExtension(path);
-
-        for (var index = 2; ; index++)
-        {
-            var candidate = Path.Combine(directory, $"{name} ({index}){extension}");
-
-            if (!File.Exists(candidate) && !Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
     }
 }

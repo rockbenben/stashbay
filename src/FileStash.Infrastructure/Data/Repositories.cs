@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using FileStash.Core.Abstractions;
 using FileStash.Core.Models;
@@ -136,8 +137,8 @@ public sealed class StashItemRepository : IStashItemRepository
         await using var connection = await _connectionFactory.OpenAsync(ct);
 
         var items = await connection.QueryAsync<StashItem>(new CommandDefinition(
-            $"SELECT {SelectColumns} FROM StashItem WHERE Id IN @Ids;",
-            new { Ids = ids },
+            $"SELECT {SelectColumns} FROM StashItem WHERE Id IN (SELECT value FROM json_each(@Ids));",
+            new { Ids = JsonSerializer.Serialize(ids) },
             cancellationToken: ct));
 
         return items.AsList();
@@ -275,29 +276,37 @@ public sealed class StashItemRepository : IStashItemRepository
             cancellationToken: ct));
     }
 
-    public async Task DeleteAsync(string id, CancellationToken ct)
-    {
-        await using var connection = await _connectionFactory.OpenAsync(ct);
+    public Task DeleteAsync(string id, CancellationToken ct) => DeleteManyAsync([id], ct);
 
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM StashItem WHERE Id = @Id;",
-            new { Id = id },
-            cancellationToken: ct));
+    public Task<bool> DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        ChangeItemGroupsAsync(ids, null, ct);
+
+    public Task<bool> MoveManyAsync(IReadOnlyList<string> ids, string targetGroupId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(targetGroupId);
+        return ChangeItemGroupsAsync(ids, targetGroupId, ct);
     }
 
-    public async Task DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct)
+    private async Task<bool> ChangeItemGroupsAsync(IReadOnlyList<string> ids, string? targetGroupId, CancellationToken ct)
     {
-        if (ids.Count == 0)
-        {
-            return;
-        }
-
+        if (ids.Count == 0) return false;
         await using var connection = await _connectionFactory.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        const string selected = "WHERE Id IN (SELECT value FROM json_each(@Ids))";
+        var selection = new { Ids = JsonSerializer.Serialize(ids), Target = targetGroupId };
+        var sources = await connection.QueryAsync<string>(new CommandDefinition(
+            $"SELECT DISTINCT GroupId FROM StashItem {selected};", selection, transaction, cancellationToken: ct));
+        var change = targetGroupId is null ? "DELETE FROM StashItem" : "UPDATE StashItem SET GroupId = @Target";
+        await connection.ExecuteAsync(new CommandDefinition($"{change} {selected};", selection, transaction, cancellationToken: ct));
 
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM StashItem WHERE Id IN @Ids;",
-            new { Ids = ids },
-            cancellationToken: ct));
+        var collected = await connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM StashGroup
+            WHERE Kind = @Temporary AND Id IN (SELECT value FROM json_each(@Sources))
+              AND NOT EXISTS (SELECT 1 FROM StashItem WHERE GroupId = StashGroup.Id);
+            """, new { Temporary = StashGroupKind.Temporary, Sources = JsonSerializer.Serialize(sources) },
+            transaction, cancellationToken: ct));
+        await transaction.CommitAsync(ct);
+        return collected > 0;
     }
 }
 

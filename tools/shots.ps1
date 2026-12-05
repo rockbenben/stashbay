@@ -54,7 +54,6 @@ $home1 = Join-Path $workspace '.stashbay-fixture'
 if (-not $Out) { $Out = Join-Path $repositoryRoot 'artifacts\shots' }
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 
-New-Item -ItemType Directory -Force -Path $home1 | Out-Null
 $env:STASHBAY_HOME = $home1
 $env:STASHBAY_NO_SHELL_INTEGRATION = '1'
 
@@ -64,24 +63,6 @@ function Stop-Step {
     Write-Host ''
     Write-Host "失败：$Message"
     exit 1
-}
-
-# ---------------------------------------------------------------- 夹具工作区
-
-function New-FixtureFile {
-    param([string]$Path, [int]$Size)
-
-    $directory = Split-Path -Parent $Path
-    if (-not (Test-Path -LiteralPath $directory)) { New-Item -ItemType Directory -Force -Path $directory | Out-Null }
-
-    # 伪随机填充：全零会被某些列当成"空文件"，大小与内容都要像个真东西
-    $buffer = New-Object byte[] $Size
-    for ($i = 0; $i -lt $Size; $i++) { $buffer[$i] = [byte](0x21 + ($i % 0x5e)) }
-
-    $head = [System.Text.Encoding]::UTF8.GetBytes('StashBay fixture')
-    if ($Size -ge $head.Length) { [Array]::Copy($head, $buffer, $head.Length) }
-
-    [System.IO.File]::WriteAllBytes($Path, $buffer)
 }
 
 function Test-ShotsNotEmpty {
@@ -131,48 +112,6 @@ Write-Host "仓库：$repositoryRoot"
 Write-Host "沙箱：$sandboxRoot"
 Write-Host "输出：$Out"
 
-Write-Host ''
-Write-Host '== 夹具工作区'
-
-# 这些名字与尺寸是 SeedRunner 写死的清单，改名等于换数据
-New-FixtureFile -Path (Join-Path $workspace 'inbox\a.txt') -Size 200
-New-FixtureFile -Path (Join-Path $workspace 'inbox\改过的.txt') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\被删掉的.txt') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\大文件.bin') -Size 300000
-New-FixtureFile -Path (Join-Path $workspace 'inbox\素材\字幕.srt') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\素材\纹理.png') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\素材\音效.wav') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\设计稿-首页-2026年第三季度-最终版-张三李四王五复核.psd') -Size 100
-New-FixtureFile -Path (Join-Path $workspace 'inbox\季度报表 (修订).xlsx') -Size 100
-New-Item -ItemType Directory -Force -Path (Join-Path $workspace 'inbox\空目录') | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $workspace 'out') | Out-Null
-
-New-FixtureFile -Path (Join-Path $workspace 'repo\src\components\VeryLongComponentNameThatIsSureToBeTruncatedInTheNameColumn.tsx') -Size 400
-New-FixtureFile -Path (Join-Path $workspace 'repo\src\utils\path-mapper.ts') -Size 200
-New-FixtureFile -Path (Join-Path $workspace 'repo\README.md') -Size 200
-
-# 仓库那一列要显示"来源分支"，得是个真 git 仓库；没有 git 就只少那一列
-if (Get-Command git -ErrorAction SilentlyContinue)
-{
-    Push-Location (Join-Path $workspace 'repo')
-    try
-    {
-        & git init -q | Out-Null
-        & git add -A | Out-Null
-        & git -c user.email=fixture@localhost -c user.name=fixture commit -q -m 'fixture' | Out-Null
-        & git checkout -q -b feature/stash-demo | Out-Null
-    }
-    finally
-    {
-        Pop-Location
-    }
-    Write-Host '  仓库夹具：git 已初始化，分支 feature/stash-demo'
-}
-else
-{
-    Write-Host '  仓库夹具：本机没有 git，"来源分支"那一列会是空的'
-}
-
 # ---------------------------------------------------------------- 构建
 
 Write-Host ''
@@ -189,18 +128,7 @@ if (-not (Test-Path -LiteralPath $exe)) { Stop-Step "构建完找不到 $exe" }
 Write-Host ''
 Write-Host '== --seed'
 
-if (Test-Path -LiteralPath $smokeReport) { Remove-Item -LiteralPath $smokeReport -Force }
-Start-Process -FilePath $exe -ArgumentList @('--seed', $workspace) -Wait | Out-Null
-
-if (-not (Test-Path -LiteralPath $smokeReport)) { Stop-Step '--seed 没写结果文件（进程没跑完？）' }
-
-$seedReport = (Get-Content -LiteralPath $smokeReport -Raw).Trim()
-if ($seedReport -notmatch '^OK groups=')
-{
-    # 夹具半途报废时库里有半份数据，截图会拍成"看着有货其实是残的"，必须停
-    Stop-Step "--seed 没成功：$seedReport"
-}
-Write-Host "  $seedReport"
+& (Join-Path $PSScriptRoot 'seed-fixture.ps1') -Workspace $workspace -Executable $exe
 
 # Use the seeded sandbox settings, never the user's real language preference.
 $fixtureSettings = Join-Path $home1 'StashBay\settings.json'

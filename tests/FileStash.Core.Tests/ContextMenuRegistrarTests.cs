@@ -67,6 +67,33 @@ public sealed class ContextMenuRegistrarTests : IDisposable
     }
 
     [Fact]
+    public void InstalledCleanup_PreservesAnotherCopysShellEntries()
+    {
+        var other = @"C:\Portable Apps\StashBay.exe";
+        var installed = CreateRegistrar();
+        installed.Register();
+        using (var command = Registry.CurrentUser.OpenSubKey($@"{_testRoot}\*\shell\StashBay.Add\command", writable: true))
+            command!.SetValue(null, $"\"{other}\" --add \"%1\"");
+        installed.Unregister(installedCopyOnly: true);
+        using var preserved = Registry.CurrentUser.OpenSubKey($@"{_testRoot}\*\shell\StashBay.Add\command");
+        Assert.Equal($"\"{other}\" --add \"%1\"", preserved?.GetValue(null));
+        using var removed = Registry.CurrentUser.OpenSubKey($@"{_testRoot}\Directory\shell\StashBay.Add");
+        Assert.Null(removed);
+
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var links = new StartupShortcutStore(directory);
+            links.Write("StashBay", new(other, "--add", Path.GetDirectoryName(other)!));
+            links.Write("FileStash", new(_executablePath, "--add", Path.GetDirectoryName(_executablePath)!));
+            new SendToRegistrar(_executablePath).RemoveInstalledShortcuts(directory);
+            Assert.Equal(other, links.Read("StashBay")?.Executable);
+            Assert.Null(links.Read("FileStash"));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
     public void Register_ShouldBeIdempotent()
     {
         var registrar = CreateRegistrar();

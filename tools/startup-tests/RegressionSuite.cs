@@ -439,7 +439,8 @@ public static class RegressionSuite
         {
             var portableTarget = target with { Options = options with { UseStartupShortcut = true } };
             var store = new MemoryStore { Shortcut = ElevatedStartup.PlainShortcut(portableTarget) with { WorkingDirectory = @"C:\old-data" } };
-            Check(ElevatedStartup.Request(StartupOperation.Plain, portableTarget, _ => 0, store).Outcome == StartupOutcome.Uncertain);
+            store.Task = desired;
+            Check(ElevatedStartup.Request(StartupOperation.Plain, portableTarget, _ => { store.Task = null; return 0; }, store).Outcome == StartupOutcome.Uncertain);
         });
         Test("rollback reports an incorrectly restored shortcut working directory", () =>
         {
@@ -456,7 +457,7 @@ public static class RegressionSuite
             var store = new MemoryStore();
             Check(ElevatedStartup.Apply(StartupOperation.Plain, portableTarget, store).Outcome == StartupOutcome.Applied);
             Check(store.Shortcut == ElevatedStartup.PlainShortcut(portableTarget) && store.Run is null);
-            Check(ElevatedStartup.Request(StartupOperation.Plain, portableTarget, _ => 0, store).Outcome == StartupOutcome.Applied);
+            Check(ElevatedStartup.Request(StartupOperation.Plain, portableTarget, _ => throw new Exception("Unexpected UAC"), store).Outcome == StartupOutcome.Unchanged);
         });
         Test("native shortcut absence is distinct from a corrupt or locked file", () => WithShortcutFiles((directory, store) =>
         {
@@ -488,6 +489,18 @@ public static class RegressionSuite
                 store.ShortcutFiles!.Write(name, previous);
                 Check(ElevatedStartup.MatchesShortcut(store.ReadShortcut(name), previous), "Shortcut data truncated at argument length " + length);
             }
+        }));
+        Test("a fresh profile can read or remove an absent Startup folder and create it on demand", () => WithShortcutFiles((directory, _) =>
+        {
+            string startup = Path.Combine(directory, "Startup");
+            var shortcuts = new StartupShortcutStore(startup);
+            Check(shortcuts.Read(options.AppId) is null);
+            shortcuts.Write(options.AppId, null);
+            Check(!Directory.Exists(startup));
+
+            var intended = new StartupShortcut(Environment.ProcessPath!, "--logon-startup", directory);
+            shortcuts.Write(options.AppId, intended);
+            Check(ElevatedStartup.MatchesShortcut(shortcuts.Read(options.AppId), intended));
         }));
         Test("native shortcut rollback restores old arguments and working directory after a partial write", () => WithShortcutFiles((_, store) =>
         {

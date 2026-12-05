@@ -11,13 +11,13 @@ This skill provides step-by-step procedures for building, testing, verifying, an
 ## 1. Environment & Build
 
 - Target Framework: .NET 10 (`net10.0-windows` for App/Tests/Infrastructure, `net10.0` for Core)
-- Development SDK minimum in `global.json`: `10.0.402`, with `rollForward: latestFeature`. CI installs and verifies `10.0.403`.
+- `global.json` sets the minimum development SDK and allows roll-forward to later .NET 10 feature bands. CI installs and verifies the SDK from that file.
 
 ```powershell
 # Build solution (0 warnings, 0 errors)
 dotnet build --nologo
 
-# Run all unit and integration tests (xUnit.v3, 510 test cases)
+# Run all unit and integration tests (xUnit.v3 on Microsoft.Testing.Platform)
 dotnet test --nologo -v q
 ```
 
@@ -88,8 +88,8 @@ pwsh -File tools/manual-checks.ps1 -SkipBigFile
 # Run crash recovery, interrupted apply/undo reconciliation & elevation verification
 pwsh -File tools/recovery-checks.ps1
 
-# Verify installer upgrade and clean uninstallation
-pwsh -File tools/installer-checks.ps1 -Compiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" -CurrentPackages artifacts -BaselineRepository . -BaselinePackages artifacts
+# Verify an upgrade from an earlier installer layout, plus fresh and missing-executable uninstall
+pwsh -File tools/installer-checks.ps1 -Compiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" -CurrentPackages artifacts -BaselineRepository 'C:\build\previous\source' -BaselinePackages 'C:\build\previous\packages'
 
 # Build release distributions and Inno Setup installer (requires PowerShell 7.4+ and Inno Setup 6)
 pwsh -File tools/release.ps1

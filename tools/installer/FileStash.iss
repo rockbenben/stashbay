@@ -9,6 +9,7 @@
 #define AppExeName "StashBay.exe"
 
 [Setup]
+#include "setup-x64.isi"
 AppId={{6F3B9A21-7C64-4E2C-9E9B-2E4B1C7A5D31}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -16,7 +17,6 @@ AppPublisher={#AppPublisher}
 VersionInfoVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
-DisableProgramGroupPage=yes
 ; 默认输出文件名（release.ps1 会通过 ISCC /F 显式指定 StashBay-v<version>-setup 保持 'v' 前缀统一）
 OutputBaseFilename=StashBay-{#AppVersion}-setup
 OutputDir=..\..\artifacts
@@ -26,14 +26,10 @@ WizardStyle=modern
 SetupIconFile=..\..\src\FileStash.App\Resources\app.ico
 ; 不需要管理员
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName={#AppName}
 ; Older uninstall logs contain recursive deletion of {app} and its sibling.
 ; Reinstall every owned file from [Files] and replace that unsafe legacy log.
 UninstallLogMode=overwrite
-CloseApplications=yes
-RestartApplications=no
 ChangesAssociations=no
 ; 文件名里带版本号，装一次升一次
 ; AppId 使用固定 GUID，升级时能被识别成同一个应用
@@ -66,15 +62,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; 卸载时清掉资源管理器右键菜单与"发送到"快捷方式
+; The cleanup entry point checks Shell targets. Shared settings belong to the user.
 Type: dirifempty; Name: "{app}"
 Type: files; Name: "{app}-needs-dotnet10\{#AppExeName}"
 Type: dirifempty; Name: "{app}-needs-dotnet10"
-Type: files; Name: "{userappdata}\Microsoft\Windows\SendTo\StashBay.lnk"
-Type: files; Name: "{userappdata}\Microsoft\Windows\SendTo\FileStash.lnk"
-Type: files; Name: "{userappdata}\Microsoft\Windows\SendTo\FileStash 暂存.lnk"
-Type: files; Name: "{userappdata}\StashBay\settings.json"
-Type: files; Name: "{userappdata}\FileStash\settings.json"
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -95,17 +86,6 @@ begin
   end;
 end;
 
-function InitializeUninstall(): Boolean;
-var
-  ExitCode: Integer;
-begin
-  Result := Exec(ExpandConstant('{app}\{#AppExeName}'), '--unregister-shell', '',
-    SW_HIDE, ewWaitUntilTerminated, ExitCode);
-  if Result then
-    Result := ExitCode = 0;
-  if not Result then begin
-    Log('Startup cleanup failed or was cancelled. Uninstall stopped before deleting files.');
-    if not UninstallSilent then
-      MsgBox('Startup cleanup could not be completed. Approve UAC using the same administrator account, or repair startup in StashBay settings and try uninstalling again. No application files have been removed.', mbError, MB_OK);
-  end;
-end;
+#define CleanupExe "StashBay.exe"
+#define CleanupArgs "--prepare-uninstall"
+#include "per-user-uninstall.isi"
