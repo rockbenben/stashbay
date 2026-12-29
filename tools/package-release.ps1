@@ -68,6 +68,7 @@ $ErrorActionPreference = 'Stop'
 $architectures = if ($SkipArm64) { @('x64') } else { @('x64', 'arm64') }
 $PublishRoot = (Resolve-Path -LiteralPath $PublishRoot).Path
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
+if ([IO.Path]::GetExtension($Installer) -ine '.exe') { throw "Expected an EXE installer: $Installer" }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $outputRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $installerAsset = Join-Path $outputRoot "$AppName-$Tag-setup.exe"
@@ -111,16 +112,24 @@ foreach ($arch in $architectures) {
         $executables += $exe
     }
 }
-# Validate every input before writing named release assets. Application builds may
-# append Git commit metadata; the published product version must still equal the tag.
-foreach ($file in @($executables) + @($Installer)) {
-    $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductVersion
+# .NET may append build metadata, and Inno pads its PE ProductVersion resource.
+function Assert-ProductVersion([string]$File, [string]$Label = $File) {
+    $productVersion = ([string][Diagnostics.FileVersionInfo]::GetVersionInfo($File).ProductVersion).Trim()
     if (($productVersion -split '\+', 2)[0] -cne $expectedVersion) {
-        throw "Expected product version $expectedVersion in $file, got '$productVersion'"
+        throw "Expected product version $expectedVersion in $Label, got '$productVersion'"
     }
 }
-$sameBytes = (Test-Path -LiteralPath $installerAsset -PathType Leaf) -and ((Get-FileHash -LiteralPath $Installer).Hash -eq (Get-FileHash -LiteralPath $installerAsset).Hash)
-if (-not $sameBytes) { Copy-Item -LiteralPath $Installer -Destination $installerAsset -Force }
+foreach ($file in $executables) { Assert-ProductVersion $file }
+# Validate and promote the exact same installer bytes, even when source and
+# destination coincide; never rename an unchecked installer to a release tag.
+$snapshot = Join-Path $outputRoot ".installer-$([guid]::NewGuid()).exe"
+try {
+    [IO.File]::Copy($Installer, $snapshot)
+    Assert-ProductVersion $snapshot $Installer
+    [IO.File]::Move($snapshot, $installerAsset, $true)
+} finally {
+    Remove-Item -LiteralPath $snapshot -Force -ErrorAction SilentlyContinue
+}
 $Installer = $installerAsset
 $assets += $Installer
 $executables += $Installer
