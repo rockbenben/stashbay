@@ -66,9 +66,15 @@ Assert-TagCommit
 
 $candidate = [version]$Tag.Substring(1)
 $pages = Read-GitHubJson "${endpoint}?per_page=100" --paginate --slurp
+$preserveDraftNotes = $false
 foreach ($page in $pages) {
     foreach ($release in $page) {
-        if ($release.draft) { continue }
+        if ($release.draft) {
+            if ($release.tag_name -ceq $Tag -and ![string]::IsNullOrWhiteSpace($release.body)) {
+                $preserveDraftNotes = $true
+            }
+            continue
+        }
         if ($release.tag_name -ceq $Tag) { throw "$Tag is already public; use a new version" }
         if (!$release.prerelease -and $release.tag_name -cmatch '^v\d+\.\d+\.\d+$' -and
             [version]$release.tag_name.Substring(1) -gt $candidate) {
@@ -76,7 +82,15 @@ foreach ($page in $pages) {
         }
     }
 }
-if ($Phase -eq 'Guard') { return }
+if ($Phase -eq 'Guard') {
+    # A nonempty, pre-created draft is the author's release-notes source.
+    # Emit only a boolean, never untrusted draft content into workflow inputs.
+    if ($env:GITHUB_OUTPUT) {
+        $generateNotes = (-not $preserveDraftNotes).ToString().ToLowerInvariant()
+        "generate_notes=$generateNotes" >> $env:GITHUB_OUTPUT
+    }
+    return
+}
 if (!$ReleaseId) { throw 'Publish requires a verified upload release ID' }
 $draft = Read-GitHubJson "$endpoint/$ReleaseId"
 if ([string]$draft.id -cne $ReleaseId -or $draft.tag_name -cne $Tag -or

@@ -317,6 +317,7 @@ jobs:
           artifact-ids: ${{ needs.build-release.outputs.artifact-id }}
           path: release-assets
       - name: Verify the release intent and asset manifest
+        id: release_intent
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -324,15 +325,8 @@ jobs:
       - name: Upload a release draft
         id: upload
         uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ env.SOURCE_COMMIT }}
-          draft: true
-          prerelease: false
-          overwrite_files: false
-          fail_on_unmatched_files: true
-          files: release-assets/*
-          body: |
+        env:
+          RELEASE_FALLBACK_BODY: |
             **Which package? / 下载哪个？**
 
             - `StashBay-…-setup.exe` — Official installer (recommended for most users); no admin rights required, desktop shortcut & clean uninstallation. / 官方免提权安装包（推荐普通用户，自动创建桌面快捷方式与完整卸载）。
@@ -343,7 +337,16 @@ jobs:
 
             Verify / 校验：`sha256sum -c SHA256SUMS.txt` or `gh attestation verify <file> -R ${{ github.repository }}`
             Signing / 签名：${{ needs.build-release.outputs.signing }}
-          generate_release_notes: true
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ env.SOURCE_COMMIT }}
+          draft: true
+          prerelease: false
+          overwrite_files: false
+          fail_on_unmatched_files: true
+          files: release-assets/*
+          body: ${{ steps.release_intent.outputs.generate_notes == 'true' && env.RELEASE_FALLBACK_BODY || '' }}
+          generate_release_notes: ${{ steps.release_intent.outputs.generate_notes == 'true' }}
       - name: Verify the draft, publish and read back
         env:
           GH_TOKEN: ${{ github.token }}
