@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Пока нечего записывать</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Сначала выберите целевую папку.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Сворачивать в трей при закрытии окна</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Запускать свёрнутым в трей</value>
+    <value>Свернуть в трей при автозапуске с Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Глобальная горячая клавиша (добавить в область хранения)</value>
@@ -879,7 +882,7 @@
     <value>Очистить все ящики</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Действительно очистить все ящики? Все сохранённые элементы будут удалены.</value>
+    <value>Действительно очистить все ящики? Все сохранённые элементы будут удалены. Исходные файлы не пострадают.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Все ящики были очищены.</value>
@@ -888,7 +891,7 @@
     <value>Очистить текущий ящик</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Очистить ящик «{0}»? Все элементы внутри него будут удалены.</value>
+    <value>Очистить ящик «{0}»? Все элементы внутри него будут удалены. Исходные файлы не пострадают.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Ящик «{0}» очищен.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Открыть репозиторий на GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Элементов: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Копировать сведения о версии</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Содержимое изменилось. Проверьте его и повторите попытку.</value></data>
 </root>

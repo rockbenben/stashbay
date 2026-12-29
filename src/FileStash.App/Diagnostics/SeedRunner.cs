@@ -60,8 +60,9 @@ internal static class SeedRunner
         var paths = services.GetRequiredService<AppPaths>();
         var fixtureHome = Path.Combine(workspace, ".stashbay-fixture");
         var expected = new AppPaths(fixtureHome, fixtureHome);
-        if (!string.Equals(paths.RootDirectory, expected.RootDirectory, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(paths.SettingsPath, expected.SettingsPath, StringComparison.OrdinalIgnoreCase))
+        // TEMP can contain a Windows 8.3 alias even when the workspace argument expands it.
+        if (!string.Equals(PathUtil.Normalize(paths.RootDirectory), PathUtil.Normalize(expected.RootDirectory), StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(PathUtil.Normalize(paths.SettingsPath), PathUtil.Normalize(expected.SettingsPath), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Seed requires the dedicated workspace/.stashbay-fixture home.");
         for (var directory = new DirectoryInfo(paths.RootDirectory); directory is not null; directory = directory.Parent)
             if (directory.LinkTarget is not null) throw new IOException(directory.FullName);

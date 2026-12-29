@@ -43,6 +43,12 @@ public static class Program
             Environment.ExitCode = code;
             return;
         }
+        if (args is ["--prepare-uninstall"])
+        {
+            Environment.ExitCode = LogonStartupService.Options.UseStartupShortcut
+                ? 4 : App.UnregisterInstalledShellAsync().GetAwaiter().GetResult();
+            return;
+        }
         var application = new App();
         application.InitializeComponent();
         // The generated WPF Main discards Run's result. Uninstall must observe cancellation

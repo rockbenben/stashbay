@@ -43,6 +43,7 @@ public sealed class AppPaths
         {
             localAppData = home;
             roamingAppData = home;
+            IsHomeRedirected = true;
         }
 
         var local = localAppData
@@ -79,6 +80,8 @@ public sealed class AppPaths
             ? legacySettings
             : primarySettings;
     }
+
+    public bool IsHomeRedirected { get; }
 
     /// <summary>%LOCALAPPDATA%\StashBay</summary>
     public string RootDirectory { get; }

@@ -227,6 +227,24 @@ public sealed class ApplyPlannerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EmptyFolderOverAnExistingFileIsATypeConflict()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = await _context.CreateGroupAsync();
+        var folder = Directory.CreateDirectory(Path.Combine(_context.Workspace.Root, "source", "empty")).FullName;
+        var added = await _context.Stash.AddAsync(group, [folder], null, ct);
+        var target = _context.Workspace.CreateFile("out/empty", "keep");
+        var plan = await _context.Planner.BuildPlanAsync(added.Added,
+            new TargetSpec(TargetMode.SpecifiedPath, Path.GetDirectoryName(target), StructureMode.ItemOnly),
+            ConflictPolicy.Overwrite, ct);
+
+        var entry = Assert.Single(plan.Entries);
+        Assert.Equal(PlannedState.TypeConflict, entry.State);
+        Assert.Equal(PlannedAction.Skip, entry.Action);
+        Assert.False(entry.NeedsDecision);
+    }
+
+    [Fact]
     public async Task BuildPlanAsync_StripMoreSegmentsThanPathHas_ShouldBeInvalid()
     {
         var (groupId, item) = await AddFileAsync("a.txt", "hello");
@@ -285,6 +303,36 @@ public sealed class ApplyPlannerTests : IAsyncLifetime
         var entry = Assert.Single(plan.Entries);
         Assert.Equal("目标只读", entry.Warning);
         Assert.NotEmpty(groupId);
+    }
+
+    [Theory]
+    [InlineData(ConflictPolicy.Rename)]
+    [InlineData(ConflictPolicy.Ask)]
+    public async Task RenameReservesOtherDestinationsInTheSameBatch(ConflictPolicy policy)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = await _context.CreateGroupAsync();
+        var files = new[] { _context.Workspace.CreateFile("src/a.txt", "first"),
+            _context.Workspace.CreateFile("src/a (2).txt", "second") };
+        var snapshots = await _context.Stash.AddAsync(group, files, null, ct);
+        var original = _context.Workspace.CreateFile("out/a.txt", "original");
+        var target = Path.GetDirectoryName(original)!;
+        var plan = await _context.Planner.BuildPlanAsync(snapshots.Added,
+            new TargetSpec(TargetMode.SpecifiedPath, target, StructureMode.Flatten), policy, ct);
+        var conflict = plan.Entries[0];
+        if (policy == ConflictPolicy.Ask)
+        {
+            conflict.Action = PlannedAction.Rename;
+            conflict.Action = PlannedAction.Overwrite;
+            Assert.Equal(Path.GetFullPath(original), conflict.TargetPath);
+            conflict.Action = PlannedAction.Rename;
+        }
+        Assert.Equal("a (3).txt", Path.GetFileName(conflict.TargetPath));
+        var result = await _context.Executor.ExecuteAsync(plan, null, ct);
+        Assert.Equal(2, result.DeliveredItemIds.Count);
+        Assert.Equal("original", File.ReadAllText(original));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(target, "a (3).txt")));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(target, "a (2).txt")));
     }
 
     [Fact]

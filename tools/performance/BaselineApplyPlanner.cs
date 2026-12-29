@@ -87,7 +87,6 @@ public sealed class ApplyPlanner : IApplyPlanner
                 Action = action,
                 Warning = BuildWarning(targetPath, state),
                 ItemId = item.Id,
-                ItemDisplayName = item.DisplayName,
             };
 
             if (treatAsFileNameNotAllowed)

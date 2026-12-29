@@ -1,16 +1,30 @@
 # StashBay
 
-> Una bandeja ligera para trasladar archivos entre ventanas: arrastra hacia adentro, arrastra hacia afuera y listo, sin necesidad de colocar ventanas lado a lado.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+<em>Una bandeja ligera para trasladar archivos entre ventanas: arrastra hacia adentro, arrastra hacia afuera y listo, sin necesidad de colocar ventanas lado a lado.</em>
 
 [⬇ Descargar última versión](https://github.com/rockbenben/stashbay/releases/latest)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+
+<details>
+<summary>Idiomas</summary>
+
 [English](../../README.md) · [简体中文](../../README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Español** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [ไทย](README.th.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+
+</details>
 
 ![Bandeja compacta de StashBay: una tarjeta flotante siempre visible para guardar y transferir archivos](../../assets/shelf.png)
 
-Estación de transferencia de archivos ligera para el escritorio de Windows. Se ejecuta completamente en local, sin cargas en la nube, sin conexión a Internet y sin necesidad de registro. Funciona tanto como una bandeja minimalista de usar y cerrar como una mesa de trabajo completa con copias de seguridad de instantáneas y restauración en un solo clic.
+Una bandeja local de transferencia de archivos para Windows, sin cuentas, telemetría ni subidas a la nube. También puedes elegir una carpeta de red como destino. Funciona como bandeja temporal o como mesa de trabajo con detección de repositorios Git, copias instantáneas y deshacer.
+
+---
+
+## Inicio rápido
+
+1. **Obtener el programa**: Descarga el instalador `StashBay-vx.y.z-setup.exe` (no requiere permisos de administrador) o la versión portable `StashBay-vx.y.z-win-{x64,arm64}.zip` desde [Releases](https://github.com/rockbenben/stashbay/releases/latest).
+2. **Abrir la bandeja**: Pulsa el atajo <kbd>Win+Alt+S</kbd> y la minibandeja se abrirá al instante junto al cursor del ratón en la pantalla activa. Si ya hay archivos seleccionados en el Explorador, este atajo los deposita directamente.
+3. **Guardar archivos**: Selecciona los archivos en el Explorador de archivos y vuelve a pulsar <kbd>Win+Alt+S</kbd> (o arrástralos a la bandeja, o agita el ratón) para que queden guardados inmediatamente.
+4. **Arrastrar todo de una vez**: Arrastra la pila de archivos desde la bandeja a una ventana del Explorador o a una aplicación. Al quedar vacía, la bandeja se desvanece y se cierra automáticamente.
 
 ---
 
@@ -18,30 +32,21 @@ Estación de transferencia de archivos ligera para el escritorio de Windows. Se 
 
 | Dimensión | Especificación |
 | :--- | :--- |
-| **Sistema operativo** | Windows 10 (1809+) / Windows 11 (soporte nativo para x64 y ARM64) |
+| **Sistema operativo** | Windows 10 ([.NET 10](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)) / Windows 11 (soporte nativo para x64 y ARM64) |
 | **Dependencias** | Las versiones oficial instalable y portable incluyen el entorno de ejecución; las versiones compactas requieren .NET 10 Desktop Runtime |
 | **Objetos admitidos** | Archivos en cualquier formato y carpetas multinivel (conserva la jerarquía relativa) |
 | **Métodos de entrada** | Selección múltiple del Explorador de Windows, lista de archivos del portapapeles, gesto de agitar el ratón |
 | **Destinos de escritura** | Discos locales, carpetas compartidas de red (UNC / unidades asignadas), repositorios Git |
 | **Archivos de gran tamaño** | Admite archivos individuales de más de 2 GB y rutas largas de Windows (> 260 caracteres) |
 | **Permisos** | Se ejecuta de forma predeterminada con permisos de usuario estándar (instalación en `%LOCALAPPDATA%\Programs`); inicio automático con privilegios opcional |
-| **Ubicación de datos** | Guardado de forma predeterminada en `%LOCALAPPDATA%\StashBay\` (totalmente compatible con la carpeta heredada `FileStash`) |
-
----
-
-## Inicio rápido
-
-1. **Obtener el programa**: Descarga el instalador `StashBay-vx.y.z-setup.exe` (no requiere permisos de administrador) o la versión portable `StashBay-vx.y.z-win-x64.zip` desde [Releases](https://github.com/rockbenben/stashbay/releases/latest).
-2. **Abrir la bandeja**: Pulsa el atajo <kbd>Win+Alt+S</kbd> y la minibandeja se abrirá al instante junto al cursor del ratón en la pantalla activa.
-3. **Guardar archivos**: Selecciona los archivos en el Explorador de archivos y vuelve a pulsar <kbd>Win+Alt+S</kbd> (o arrástralos a la bandeja, o agita el ratón) para que queden guardados inmediatamente.
-4. **Arrastrar todo de una vez**: Arrastra el tirador `[⤹ Total X elementos]` en la parte inferior para transferir todos los archivos al destino o aplicación en un solo movimiento. Al quedar vacía, la bandeja se desvanece y se cierra automáticamente.
+| **Ubicación de datos** | Guardado de forma predeterminada en `%LOCALAPPDATA%\StashBay\` (totalmente compatible con la carpeta heredada `FileStash`); Ajustes: `%APPDATA%\StashBay\settings.json` |
 
 ---
 
 ## Características principales
 
 ### Bandeja de tránsito minimalista (experiencia DropPoint)
-* **Exportación en lote con un solo gesto**: Arrastra el asa con el contador para enviar todos los archivos a la vez al Explorador, chats de mensajería o formularios web.
+* **Exportación en lote con un solo gesto**: Arrastra la pila de archivos de la bandeja para enviar todos los archivos a la vez al Explorador, chats de mensajería o formularios web.
 * **Cierre automático al vaciar**: Los archivos transferidos se retiran automáticamente de la bandeja; al quedar vacía, la ventana desaparece suavemente.
 * **Aparición junto al cursor**: El atajo global detecta en qué monitor se encuentra el cursor del ratón y despliega la bandeja en esa posición.
 * **Agitar para guardar**: Al arrastrar archivos en el Explorador, agita el ratón ligeramente para abrir la bandeja y depositar la selección al instante.
@@ -50,7 +55,7 @@ Estación de transferencia de archivos ligera para el escritorio de Windows. Se 
 
 ### Custodia de cambios de ramas Git y restauración segura
 * **Detección inteligente de repositorios**: Reconoce la raíz del repositorio de los archivos guardados; al cambiar de rama, muestra un aviso para restaurarlos a su ubicación original.
-* **Comprobación de bloqueos antes de escribir**: Utiliza el Administrador de reinicio de Windows para detectar archivos abiertos (por Word, Excel o IDE) y evitar escrituras corruptas.
+* **Diagnóstico de bloqueos**: Si la escritura falla porque el archivo de destino está en uso, StashBay consulta al Administrador de reinicio de Windows qué programa (Word, Excel, un IDE…) lo mantiene abierto y lo indica en el error.
 * **Instantáneas de seguridad**: Antes de sobreescribir cualquier archivo, se realiza una copia de seguridad en un almacén de blobs local con restauración inmediata.
 * **Omisión por hash idéntico**: Si el contenido no ha cambiado, omite la escritura para conservar la fecha de modificación original y evitar recompilaciones innecesarias.
 
@@ -95,7 +100,7 @@ Estación de transferencia de archivos ligera para el escritorio de Windows. Se 
 | `--apply-here <directorio>` | Vuelca los archivos de la bandeja en el directorio indicado |
 | `--apply-original` | Restaura los archivos en su ruta relativa original (ideal para Git) |
 | `--show` | Abre y muestra la ventana principal |
-| `--minimized` | Inicia minimizado en el área de notificación (para el inicio automático del sistema) |
+| `--minimized` | Inicia minimizado en el área de notificación |
 | `--quit` | Cierra de forma segura la instancia en ejecución |
 | `--unregister-shell` | Desregistra el menú contextual, el acceso directo Enviar a y el inicio automático |
 

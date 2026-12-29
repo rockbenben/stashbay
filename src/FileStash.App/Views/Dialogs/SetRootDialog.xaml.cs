@@ -60,14 +60,10 @@ public partial class SetRootDialog : Window
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (AncestorList.SelectedItem is not AncestorOption option)
-        {
-            return;
-        }
-
-        SelectedRoot = option.Path;
-        ConfirmButton.IsEnabled = true;
-        PreviewText.Text = Strings.NewRelativePathLabel + option.Preview;
+        var option = AncestorList.SelectedItem as AncestorOption;
+        SelectedRoot = option?.Path;
+        ConfirmButton.IsEnabled = option is not null;
+        PreviewText.Text = Strings.NewRelativePathLabel + option?.Preview;
     }
 
     private void OnConfirm(object sender, RoutedEventArgs e)

@@ -14,6 +14,8 @@ public sealed class ShakeDetector : IDisposable
 {
     private const int WhMouseLl = 14;
     private const int WmMouseMove = 0x0200;
+    private const int WmLButtonDown = 0x0201;
+    private const int WmLButtonUp = 0x0202;
     private const short VkLButton = 0x01;
 
     private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
@@ -50,19 +52,13 @@ public sealed class ShakeDetector : IDisposable
     private IntPtr _hookId = IntPtr.Zero;
     private bool _enabled;
 
-    // 晃动状态追踪（支持 X 与 Y 双轴，阈值更宽容自然）
-    private int _lastDirX;
-    private int _lastDirY;
-    private int _lastTurnX;
-    private int _lastTurnY;
-    private int _reversalsX;
-    private int _reversalsY;
-    private long _windowStartTime;
+    private AxisTracker _horizontal;
+    private AxisTracker _vertical;
     private long _cooldownUntil;
 
-    private const int MinAmplitude = 16;      // 单程最小折返位移（像素），16px 即可识别自然手抖/晃动
-    private const int RequiredReversals = 3;  // 至少 3 次反向（左-右-左 或 上-下-上）
-    private const int TimeWindowMs = 750;     // 判定时间窗口放宽至 750ms，更加从容
+    private const int MinAmplitude = 24;
+    private const int RequiredReversals = 3;
+    private const int MaxLegMs = 250;
     private const int CooldownMs = 1200;      // 触发后冷却 1.2 秒
 
     public event Action? ShakeDetected;
@@ -81,6 +77,7 @@ public sealed class ShakeDetector : IDisposable
         }
 
         _enabled = enabled;
+        ResetTracking();
 
         if (_enabled)
         {
@@ -100,13 +97,17 @@ public sealed class ShakeDetector : IDisposable
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && wParam == (IntPtr)WmMouseMove)
+        if (nCode >= 0 && (wParam == WmLButtonDown || wParam == WmLButtonUp))
+        {
+            ResetTracking();
+        }
+        else if (nCode >= 0 && wParam == WmMouseMove)
         {
             // 只有按住鼠标左键时才做晃动分析。
             if ((GetAsyncKeyState(VkLButton) & 0x8000) != 0)
             {
                 var hookStruct = Marshal.PtrToStructure<MsllHookStruct>(lParam);
-                ProcessMove(hookStruct.ptX, hookStruct.ptY);
+                CheckShake(hookStruct.ptX, hookStruct.ptY, Environment.TickCount64);
             }
             else
             {
@@ -117,68 +118,73 @@ public sealed class ShakeDetector : IDisposable
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
     }
 
-    private void ProcessMove(int x, int y)
+    internal void CheckShake(int x, int y, long now)
     {
-        var now = Environment.TickCount64;
         if (now < _cooldownUntil)
-        {
             return;
-        }
 
-        // 只识别双轴晃动，不因靠近屏幕边缘触发，避免拖动滚动条时误唤出。
-        CheckShake(x, y, now);
-    }
-
-    private void CheckShake(int x, int y, long now)
-    {
-        if (_windowStartTime == 0 || now - _windowStartTime > TimeWindowMs)
-        {
-            _windowStartTime = now;
-            _lastTurnX = x;
-            _lastTurnY = y;
-            _lastDirX = 0;
-            _lastDirY = 0;
-            _reversalsX = 0;
-            _reversalsY = 0;
-            return;
-        }
-
-        var dx = x - _lastTurnX;
-        var dy = y - _lastTurnY;
-
-        // X 轴反向检测
-        if (dx > MinAmplitude && _lastDirX <= 0)
-        {
-            _reversalsX++;
-            _lastDirX = 1;
-            _lastTurnX = x;
-        }
-        else if (dx < -MinAmplitude && _lastDirX >= 0)
-        {
-            _reversalsX++;
-            _lastDirX = -1;
-            _lastTurnX = x;
-        }
-
-        // Y 轴反向检测
-        if (dy > MinAmplitude && _lastDirY <= 0)
-        {
-            _reversalsY++;
-            _lastDirY = 1;
-            _lastTurnY = y;
-        }
-        else if (dy < -MinAmplitude && _lastDirY >= 0)
-        {
-            _reversalsY++;
-            _lastDirY = -1;
-            _lastTurnY = y;
-        }
-
-        if (_reversalsX >= RequiredReversals || _reversalsY >= RequiredReversals)
+        if (_horizontal.Move(x, y, now) || _vertical.Move(y, x, now))
         {
             _cooldownUntil = now + CooldownMs;
             ResetTracking();
             TriggerSummon();
+        }
+    }
+
+    private struct AxisTracker
+    {
+        private bool _started;
+        private int _peak;
+        private int _crossAtPeak;
+        private long _peakTime;
+        private int _direction;
+        private int _reversals;
+        private long _lastReversal;
+
+        public bool Move(int position, int cross, long now)
+        {
+            if (!_started)
+            {
+                _started = true;
+                SetPeak(position, cross, now);
+                return false;
+            }
+
+            var delta = position - _peak;
+            var direction = Math.Sign(delta);
+            if (direction == 0)
+                return false;
+
+            // 顺向移动持续更新极值，折返距离从实际转折点算起。
+            if (direction == _direction)
+            {
+                SetPeak(position, cross, now);
+                return false;
+            }
+
+            if (Math.Abs(delta) < MinAmplitude)
+                return false;
+
+            // 首程只确定方向。排除沿另一轴长距离拖选时的来回微调。
+            var elapsed = now - (_reversals == 0 ? _peakTime : _lastReversal);
+            if (_direction == 0 || Math.Abs(cross - _crossAtPeak) > Math.Abs(delta))
+                _reversals = 0;
+            else if (elapsed <= MaxLegMs)
+                _reversals++;
+            else
+                _reversals = now - _peakTime <= MaxLegMs ? 1 : 0;
+
+            _lastReversal = now;
+            _direction = direction;
+            SetPeak(position, cross, now);
+            return _reversals >= RequiredReversals;
+        }
+
+        private void SetPeak(int position, int cross, long now)
+        {
+            _peak = position;
+            _crossAtPeak = cross;
+            _peakTime = now;
         }
     }
 
@@ -192,13 +198,8 @@ public sealed class ShakeDetector : IDisposable
 
     private void ResetTracking()
     {
-        _lastDirX = 0;
-        _lastDirY = 0;
-        _reversalsX = 0;
-        _reversalsY = 0;
-        _lastTurnX = 0;
-        _lastTurnY = 0;
-        _windowStartTime = 0;
+        _horizontal = default;
+        _vertical = default;
     }
 
     public void Dispose()

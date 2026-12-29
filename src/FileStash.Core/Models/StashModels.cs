@@ -103,6 +103,9 @@ public sealed class RootPreset
 /// <summary>一次"应用"操作。</summary>
 public sealed class Operation
 {
+    /// <summary>本次执行中所有条目都已交付的快照 ID，仅供返回给搁架时使用。</summary>
+    public IReadOnlySet<string> DeliveredItemIds { get; internal set; } = System.Collections.Frozen.FrozenSet<string>.Empty;
+
     public string Id { get; set; } = string.Empty;
 
     public DateTimeOffset StartedAt { get; set; }

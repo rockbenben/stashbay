@@ -7,6 +7,8 @@ namespace FileStash.Core.Abstractions;
 /// </summary>
 public interface IDragExportService
 {
+    Task<IReadOnlyList<string>> MaterializeAsync(StashSnapshot snapshot, CancellationToken ct);
+
     /// <summary>
     /// 物化一组暂存项，返回顶层路径列表（拖放与剪贴板要的就是这个）。
     /// </summary>

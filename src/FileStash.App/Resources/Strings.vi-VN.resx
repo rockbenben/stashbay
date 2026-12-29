@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Chưa có nội dung nào để ghi</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Hãy chọn thư mục đích trước.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Thu nhỏ xuống khay hệ thống khi đóng cửa sổ</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Khởi động thu nhỏ trong khay hệ thống</value>
+    <value>Thu nhỏ vào khay hệ thống khi khởi động cùng Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Phím tắt toàn cục (thêm vào khu vực tạm trữ)</value>
@@ -879,7 +882,7 @@
     <value>Xóa tất cả các hộp tạm trữ</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Bạn có chắc muốn xóa tất cả các hộp? Mọi mục tạm trữ sẽ bị xóa.</value>
+    <value>Bạn có chắc muốn xóa tất cả các hộp? Mọi mục tạm trữ sẽ bị xóa. Các tệp nguồn sẽ không bị ảnh hưởng.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Đã xóa tất cả các hộp tạm trữ.</value>
@@ -888,7 +891,7 @@
     <value>Xóa sạch hộp hiện tại</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Xóa sạch hộp “{0}”? Mọi mục trong hộp sẽ bị xóa.</value>
+    <value>Xóa sạch hộp “{0}”? Mọi mục trong hộp sẽ bị xóa. Các tệp nguồn sẽ không bị ảnh hưởng.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Đã xóa sạch hộp “{0}”.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Mở kho lưu trữ GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Số mục: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Sao chép thông tin phiên bản</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Nội dung đã thay đổi. Hãy kiểm tra và thử lại.</value></data>
 </root>

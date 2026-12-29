@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Threading;
@@ -37,7 +39,7 @@ namespace FileStash.App;
 /// </summary>
 public partial class App : Application
 {
-    /// <summary>smoke / shots 模式下置位：异常处理器改成"记 marker 并退出"，不再弹模态框。</summary>
+    /// <summary>无头自查模式（--smoke/--seed/--shots/--probe/--inspect）下置位：异常处理器改成"记 marker 并退出"，不再弹模态框。</summary>
     public static bool InSmoke { get; set; }
 
     private bool _watchingSystemAppearance;
@@ -50,7 +52,7 @@ public partial class App : Application
     /// <summary>正在退出：主窗口这时不该再"关闭到托盘"。</summary>
     public static bool IsShuttingDown { get; private set; }
 
-    /// <summary>smoke 结果文件，CI 判成败以它为准（GUI 进程的 ExitCode 有读空坑）。</summary>
+    /// <summary>smoke 结果文件：CI 以 marker 为权威证据，并同时检查进程退出码。</summary>
     public static string SmokeReportPath { get; } = Path.Combine(Path.GetTempPath(), "filestash-smoke.txt");
 
     private IHost? _host;
@@ -196,16 +198,17 @@ public partial class App : Application
         var command = CommandLine.Parse(e.Args);
         if (command.UnregisterShell)
         {
-            var result = await new LogonStartupService(disabled: ShellIntegrationDisabled).UninstallInstalledAsync();
-            if (result.Outcome is not (StartupOutcome.Applied or StartupOutcome.Unchanged))
-            {
-                Log.Error("Uninstall startup cleanup {Outcome}: {Detail}", result.Outcome, result.Detail);
-                Shutdown(result.Outcome == StartupOutcome.Cancelled ? 1223 : 4);
-                return;
-            }
-            Shutdown(UnregisterShellIntegration() ? 0 : 4);
+            Shutdown(await UnregisterInstalledShellAsync());
             return;
         }
+        // Isolated UI runs must keep shell commands and input hooks away from the daily instance.
+        var isolated = ShellIntegrationDisabled && _paths.IsHomeRedirected;
+        var instanceSuffix = isolated
+            ? "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                Path.GetFullPath(_paths.RootDirectory).ToUpperInvariant())))
+            : string.Empty;
+        var pipeName = SingleInstanceCoordinator.DefaultPipeName + instanceSuffix;
+
         if (command.ElevatedLogon)
         {
             if (!IsProcessAdministrator())
@@ -216,7 +219,7 @@ public partial class App : Application
             }
             // Explicitly replace a resident normal instance instead of forwarding an elevated
             // logon launch to it. No process is killed; take over only after graceful shutdown.
-            using var messenger = new SingleInstanceCoordinator(SingleInstanceCoordinator.DefaultPipeName,
+            using var messenger = new SingleInstanceCoordinator(pipeName,
                 TimeSpan.Zero, skipInstanceCheck: true);
             await messenger.SendToPrimaryAsync(["--quit"], attempts: 1);
         }
@@ -232,9 +235,10 @@ public partial class App : Application
         try
         {
             _instance = new SingleInstanceCoordinator(
-                SingleInstanceCoordinator.DefaultPipeName,
+                pipeName,
                 takeover,
                 skipInstanceCheck: command.ElevatedRetryOperationId is not null,
+                mutexName: SingleInstanceCoordinator.MutexName + instanceSuffix,
                 wakePrimary: !command.ElevatedLogon);
         }
         catch (Exception ex)
@@ -337,7 +341,7 @@ public partial class App : Application
         _ = Dispatcher.InvokeAsync(() => HandleCommandAsync(command));
 
         // 8) 托盘图标
-        _tray = TrayIconService.Create();
+        _tray = TrayIconService.Create(instanceSuffix);
         BuildTrayMenu();
 
         // 9) 主窗口：先预热再显示。
@@ -349,15 +353,18 @@ public partial class App : Application
         // 界面上的辅助窗口由 App 打开（ViewModel 不碰窗口）
         WireViewModelEvents(_host.Services.GetRequiredService<MainViewModel>());
 
-        // --show 是接管路径（重启自己）用的：它要的是"窗口出来"，所以压过"启动时最小化"。
+        // --show 是接管路径（重启自己）用的：它要的是"窗口出来"，所以压过最小化启动（--minimized 与开机自启时最小化到托盘）。
         if (!(command.Minimized || ((command.LogonStartup || command.ElevatedLogon) && _settings.Current.MinimizeToTray)) || command.Show)
         {
             _mainWindow.Show();
         }
 
         // 10) 全局快捷键
-        RegisterGlobalHotkey();
-        StartShakeDetector(_settings.Current);
+        if (!isolated)
+        {
+            RegisterGlobalHotkey();
+            StartShakeDetector(_settings.Current);
+        }
 
         // 11) 分支切换监听
         StartBranchWatcher();
@@ -529,6 +536,15 @@ public partial class App : Application
     }
 
     /// <summary>卸载时用：把注册表里的痕迹清干净。</summary>
+    internal static async Task<int> UnregisterInstalledShellAsync()
+    {
+        var result = await new LogonStartupService(disabled: ShellIntegrationDisabled).UninstallInstalledAsync().ConfigureAwait(false);
+        if (result.Outcome is StartupOutcome.Applied or StartupOutcome.Unchanged)
+            return UnregisterShellIntegration() ? 0 : 4;
+        Log.Error("Uninstall startup cleanup {Outcome}: {Detail}", result.Outcome, result.Detail);
+        return result.Outcome == StartupOutcome.Cancelled ? 1223 : 4;
+    }
+
     private static bool UnregisterShellIntegration()
     {
         if (ShellIntegrationDisabled)
@@ -545,8 +561,8 @@ public partial class App : Application
 
         try
         {
-            new ContextMenuRegistrar(executablePath).Unregister();
-            new SendToRegistrar(executablePath).Unregister();
+            new ContextMenuRegistrar(executablePath).Unregister(installedCopyOnly: true);
+            new SendToRegistrar(executablePath).UnregisterInstalledCopy();
 
             Log.Information("已注销资源管理器集成");
             return true;
@@ -606,9 +622,7 @@ public partial class App : Application
                 return;
             }
 
-            var count = viewModel.Items.Count(item =>
-                item.Item.GitRepoRoot is not null &&
-                string.Equals(item.Item.GitRepoRoot, args.RepoRoot, StringComparison.OrdinalIgnoreCase));
+            var count = viewModel.RepositoryCounts.GetValueOrDefault(args.RepoRoot);
 
             if (count == 0)
             {
@@ -810,7 +824,7 @@ public partial class App : Application
     /// 停止要早于真正退出：窗口关闭、数据库清理都可能磨蹭，
     /// 那段时间里我们早就不该再接别人的指令了。
     /// </remarks>
-    private async void ShutdownApplication()
+    internal async void ShutdownApplication()
     {
         if (IsShuttingDown) return;
         IsShuttingDown = true;
@@ -1033,9 +1047,7 @@ public partial class App : Application
         var viewModel = _host.Services.GetRequiredService<MainViewModel>();
 
         // 仓库取当前组里第一个属于仓库的暂存项
-        var repoRoot = viewModel.Items
-            .Select(item => item.Item.GitRepoRoot)
-            .FirstOrDefault(root => !string.IsNullOrEmpty(root));
+        var repoRoot = viewModel.RepositoryCounts.Keys.FirstOrDefault();
 
         if (repoRoot is null)
         {
@@ -1171,6 +1183,8 @@ public partial class App : Application
     /// </summary>
     public bool ReloadGlobalHotkey(bool showToastOnFailure = true)
     {
+        if (ShellIntegrationDisabled && _paths.IsHomeRedirected) return true;
+
         if (_host is null)
         {
             return false;

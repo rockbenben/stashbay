@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using FileStash.App.Controls;
@@ -32,24 +33,27 @@ public partial class FloatingWindow : Window
             Top = area.Bottom - Height - 24;
         };
 
-        void OnItemsChanged(object? s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => RefreshCount();
+        void OnItemsChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MainViewModel.FloatingCount)) RefreshCount();
+        }
 
         Loaded += (_, _) =>
         {
             RefreshCount();
-            _viewModel.Items.CollectionChanged += OnItemsChanged;
+            _viewModel.PropertyChanged += OnItemsChanged;
         };
 
         Unloaded += (_, _) =>
         {
-            _viewModel.Items.CollectionChanged -= OnItemsChanged;
+            _viewModel.PropertyChanged -= OnItemsChanged;
         };
     }
 
     /// <summary>刷新上面的暂存项数量。</summary>
     public void RefreshCount()
     {
-        var count = _viewModel.Items.Sum(item => 1 + item.Children.Count);
+        var count = _viewModel.FloatingCount;
         CountText.Text = count.ToString();
 
         if (WindowEffects.AnimationsEnabled && CountText.RenderTransform is ScaleTransform st)
@@ -129,7 +133,7 @@ public partial class FloatingWindow : Window
         if (DataPayloadHelper.IsSupported(e.Data))
         {
             _dragCounter++;
-            Panel.Background = (Brush)FindResource("Brush.AccentSoft");
+            Panel.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
             Panel.BorderThickness = new Thickness(2.5);
             e.Effects = DragDropEffects.Copy;
             e.Handled = true;
@@ -155,7 +159,7 @@ public partial class FloatingWindow : Window
         if (_dragCounter <= 0)
         {
             _dragCounter = 0;
-            Panel.Background = (Brush)FindResource("Brush.SurfaceElevated");
+            Panel.SetResourceReference(Border.BackgroundProperty, "Brush.SurfaceElevated");
             Panel.BorderThickness = new Thickness(2);
         }
     }
@@ -163,7 +167,7 @@ public partial class FloatingWindow : Window
     private async void OnDrop(object sender, DragEventArgs e)
     {
         _dragCounter = 0;
-        Panel.Background = (Brush)FindResource("Brush.SurfaceElevated");
+        Panel.SetResourceReference(Border.BackgroundProperty, "Brush.SurfaceElevated");
         Panel.BorderThickness = new Thickness(2);
 
         var paths = DataPayloadHelper.ExtractPayloadPaths(e.Data, _viewModel.ClipboardDirectory);

@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Belum ada yang bisa ditulis</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Pilih folder tujuan terlebih dahulu.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Perkecil ke system tray saat jendela ditutup</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Mulai dalam kondisi diperkecil ke system tray</value>
+    <value>Minimalkan ke baki sistem saat mulai bersama Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Pintasan global (tambahkan ke area penyimpanan sementara)</value>
@@ -879,7 +882,7 @@
     <value>Bersihkan Semua Kotak</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Yakin ingin membersihkan semua kotak? Semua item tersimpan akan dihapus.</value>
+    <value>Yakin ingin membersihkan semua kotak? Semua item tersimpan akan dihapus. File sumber tidak akan terpengaruh.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Semua kotak penyimpanan telah dibersihkan.</value>
@@ -888,7 +891,7 @@
     <value>Bersihkan kotak saat ini</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Bersihkan kotak “{0}”? Semua item di dalamnya akan dihapus.</value>
+    <value>Bersihkan kotak “{0}”? Semua item di dalamnya akan dihapus. File sumber tidak akan terpengaruh.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Kotak “{0}” telah dibersihkan.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Buka repositori GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0} item · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Salin info versi lengkap</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Isi rak berubah. Periksa dan coba lagi.</value></data>
 </root>

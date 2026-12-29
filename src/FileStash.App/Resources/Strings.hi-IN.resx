@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>लिखने के लिए अभी कुछ नहीं है</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>पहले लक्ष्य फ़ोल्डर चुनें।</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>विंडो बंद करने पर ट्रे में छोटा करें</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>शुरू होते ही ट्रे में छोटा करें</value>
+    <value>Windows के साथ शुरू होने पर ट्रे में छोटा करें</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>ग्लोबल शॉर्टकट (अस्थायी भंडारण में जोड़ें)</value>
@@ -879,7 +882,7 @@
     <value>सभी बक्से साफ़ करें</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>क्या आप वाकई सभी बक्से साफ़ करना चाहते हैं? सभी संग्रहीत आइटम हटा दिए जाएँगे।</value>
+    <value>क्या आप वाकई सभी बक्से साफ़ करना चाहते हैं? सभी संग्रहीत आइटम हटा दिए जाएँगे। स्रोत फ़ाइलें प्रभावित नहीं होंगी।</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>सभी बक्से साफ़ कर दिए गए हैं।</value>
@@ -888,7 +891,7 @@
     <value>मौजूदा बक्सा साफ़ करें</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>क्या बक्सा “{0}” साफ़ करना है? इसके सभी आइटम हटा दिए जाएँगे।</value>
+    <value>क्या बक्सा “{0}” साफ़ करना है? इसके सभी आइटम हटा दिए जाएँगे। स्रोत फ़ाइलें प्रभावित नहीं होंगी।</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>बक्सा “{0}” साफ़ कर दिया गया है।</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub रिपॉज़िटरी खोलें</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>आइटम: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>पूर्ण संस्करण जानकारी कॉपी करें</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>शेल्फ़ की सामग्री बदल गई है। जाँचें और फिर से कोशिश करें।</value></data>
 </root>

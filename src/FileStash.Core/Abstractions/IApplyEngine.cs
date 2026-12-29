@@ -4,6 +4,9 @@ namespace FileStash.Core.Abstractions;
 
 public interface IApplyPlanner
 {
+    Task<ApplyPlan> BuildPlanAsync(StashSnapshot snapshot, TargetSpec target, ConflictPolicy policy,
+        CancellationToken ct, bool skipIdentical = true);
+
     /// <summary>生成写入计划（不落盘）。</summary>
     /// <param name="skipIdentical">false 时，内容已经一模一样的文件也按覆盖重写一遍。</param>
     Task<ApplyPlan> BuildPlanAsync(

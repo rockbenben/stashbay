@@ -51,6 +51,16 @@ public sealed class RepositoryRulesTests
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
     [Fact]
+    public void MainWindowClose_TreatsBoundsPersistenceAsBestEffort()
+    {
+        var text = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "FileStash.App", "Views", "MainWindow.xaml.cs"));
+        var closing = text[text.IndexOf("private void OnClosing(", StringComparison.Ordinal)..];
+        closing = closing[..closing.IndexOf("protected override void OnKeyDown(", StringComparison.Ordinal)];
+        Assert.Matches(@"try\s*\{\s*SaveWindowBounds\(\);\s*\}\s*catch \(Exception ex\) when \(ex is System\.IO\.IOException or UnauthorizedAccessException\)", closing);
+        Assert.Contains("if (App.IsShuttingDown)", closing);
+    }
+
+    [Fact]
     public void InstallerMustKeepFilesOutsideItsInstallManifest()
     {
         var text = File.ReadAllText(Path.Combine(RepositoryRoot, "tools", "installer", "FileStash.iss"));
@@ -345,5 +355,43 @@ public sealed class RepositoryRulesTests
                 .Where(match => match.Groups[1].Value == "WorkbenchViewMode")
                 .Select(match => match.Groups[2].Value)
                 .ToArray());
+    }
+
+    [Fact]
+    public void CompactShelf_MustNotDrawInnerRoundedBorderOverNativeWindowFrame()
+    {
+        var view = Path.Combine(RepositoryRoot, "src", "FileStash.App", "Views", "MainWindow.xaml");
+        var doc = XDocument.Load(view);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace wpfx = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+        var borders = doc.Descendants(wpfx + "Border").ToList();
+        var compactShell = Assert.Single(borders, b => (string?)b.Attribute(x + "Name") == "CompactShell");
+        Assert.Equal("0", (string?)compactShell.Attribute("CornerRadius"));
+        Assert.Equal("0", (string?)compactShell.Attribute("BorderThickness"));
+        Assert.Null(compactShell.Attribute("SizeChanged"));
+
+        var dropOverlay = Assert.Single(borders, b => (string?)b.Attribute(x + "Name") == "DropOverlay");
+        Assert.Equal("0", (string?)dropOverlay.Attribute("CornerRadius"));
+        Assert.Equal("0", (string?)dropOverlay.Attribute("Margin"));
+        Assert.Null(dropOverlay.Attribute("RenderTransformOrigin"));
+        Assert.Null(dropOverlay.Element(wpfx + "Border.RenderTransform"));
+
+        var dropOverlayContent = Assert.Single(
+            dropOverlay.Elements(wpfx + "Grid"),
+            g => (string?)g.Attribute(x + "Name") == "DropOverlayContent");
+        var contentTransform = dropOverlayContent.Element(wpfx + "Grid.RenderTransform");
+        Assert.NotNull(contentTransform);
+        Assert.NotNull(contentTransform!.Element(wpfx + "ScaleTransform"));
+    }
+
+    [Fact]
+    public void FloatingWindow_MustKeepDynamicBackgroundDuringDragDrop()
+    {
+        var path = Path.Combine(RepositoryRoot, "src", "FileStash.App", "Views", "FloatingWindow.xaml.cs");
+        var code = File.ReadAllText(path);
+
+        Assert.DoesNotContain("Panel.Background = (Brush)FindResource", code, StringComparison.Ordinal);
+        Assert.Contains("Panel.SetResourceReference(Border.BackgroundProperty", code, StringComparison.Ordinal);
     }
 }

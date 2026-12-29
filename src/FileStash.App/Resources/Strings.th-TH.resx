@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>ยังไม่มีอะไรให้เขียน</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>โปรดเลือกโฟลเดอร์ปลายทางก่อน</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>ย่อไปที่ถาดระบบเมื่อปิดหน้าต่าง</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>เริ่มแบบย่อเล็กในถาดระบบ</value>
+    <value>ย่อไปยังถาดระบบเมื่อเริ่มพร้อม Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>แป้นลัดทั้งระบบ (เพิ่มเข้าพื้นที่จัดเก็บชั่วคราว)</value>
@@ -879,7 +882,7 @@
     <value>ล้างกล่องทั้งหมด</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>แน่ใจหรือไม่ว่าต้องการล้างกล่องทั้งหมด รายการชั่วคราวทั้งหมดจะถูกลบ</value>
+    <value>แน่ใจหรือไม่ว่าต้องการล้างกล่องทั้งหมด รายการชั่วคราวทั้งหมดจะถูกลบ ไฟล์ต้นฉบับจะไม่ได้รับผลกระทบ</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>ล้างกล่องทั้งหมดเรียบร้อยแล้ว</value>
@@ -888,7 +891,7 @@
     <value>ล้างกล่องปัจจุบัน</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>ล้างกล่อง «{0}» ใช่ไหม รายการทั้งหมดในกล่องจะถูกลบ</value>
+    <value>ล้างกล่อง «{0}» ใช่ไหม รายการทั้งหมดในกล่องจะถูกลบ ไฟล์ต้นฉบับจะไม่ได้รับผลกระทบ</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>ล้างกล่อง «{0}» เรียบร้อยแล้ว</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>เปิดที่เก็บ GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0} รายการ · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>คัดลอกข้อมูลเวอร์ชันเต็ม</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>เนื้อหามีการเปลี่ยนแปลง โปรดตรวจสอบแล้วลองอีกครั้ง</value></data>
 </root>

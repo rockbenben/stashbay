@@ -18,7 +18,7 @@ public interface ICleanupService
     /// <summary>删除没人引用的 blob。</summary>
     Task<int> DeleteUnreferencedBlobsAsync(CancellationToken ct);
 
-    /// <summary>删除拖出留下的临时目录（默认 24 小时前的）。</summary>
+    /// <summary>删除超过指定时限的拖出临时目录。</summary>
     Task<int> DeleteExpiredExportsAsync(TimeSpan maxAge, CancellationToken ct);
 
     /// <summary>清掉 blobs\tmp 里遗留的半成品。</summary>

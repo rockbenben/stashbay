@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Todavía no hay nada que escribir</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Elige primero una carpeta de destino.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Minimizar a la bandeja de notificación al cerrar la ventana</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Iniciar minimizado en la bandeja de notificación</value>
+    <value>Minimizar en la bandeja al iniciar con Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Acceso rápido global (añadir al almacenamiento temporal)</value>
@@ -879,7 +882,7 @@
     <value>Vaciar todas las cajas</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>¿Seguro que deseas vaciar todas las cajas? Se eliminarán todos los elementos almacenados.</value>
+    <value>¿Seguro que deseas vaciar todas las cajas? Se eliminarán todos los elementos almacenados. Los archivos de origen no se verán afectados.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Se han vaciado todas las cajas.</value>
@@ -888,7 +891,7 @@
     <value>Vaciar caja actual</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>¿Vaciar la caja «{0}»? Se eliminarán todos sus elementos.</value>
+    <value>¿Vaciar la caja «{0}»? Se eliminarán todos sus elementos. Los archivos de origen no se verán afectados.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Se ha vaciado la caja «{0}».</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Abrir repositorio en GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Elementos: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Copiar información de versión</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>El contenido de la bandeja ha cambiado. Revísalo y vuelve a intentarlo.</value></data>
 </root>

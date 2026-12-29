@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Noch nichts zu schreiben</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Wählen Sie zuerst einen Zielordner aus.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Beim Schließen des Fensters in den Infobereich minimieren</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Beim Start im Infobereich minimiert starten</value>
+    <value>Beim Start mit Windows in den Infobereich minimieren</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Globaler Kurzbefehl (zur Ablage hinzufügen)</value>
@@ -879,7 +882,7 @@
     <value>Alle Ablageboxen leeren</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Wirklich alle Ablageboxen leeren? Alle abgelegten Elemente werden gelöscht.</value>
+    <value>Wirklich alle Ablageboxen leeren? Alle abgelegten Elemente werden gelöscht. Die Quelldateien sind nicht betroffen.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Alle Ablageboxen wurden geleert.</value>
@@ -888,7 +891,7 @@
     <value>Aktuelle Box leeren</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Ablagebox „{0}“ leeren? Alle darin abgelegten Elemente werden gelöscht.</value>
+    <value>Ablagebox „{0}“ leeren? Alle darin abgelegten Elemente werden gelöscht. Die Quelldateien sind nicht betroffen.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Ablagebox „{0}“ wurde geleert.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub-Repository öffnen</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Elemente: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Vollständige Versionsinfo kopieren</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Der Inhalt der Ablage hat sich geändert. Prüfen Sie ihn und versuchen Sie es erneut.</value></data>
 </root>

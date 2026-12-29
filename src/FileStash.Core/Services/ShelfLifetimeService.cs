@@ -41,6 +41,7 @@ public sealed class ShelfLifetimeService(IStashGroupRepository groups, IStashSer
         await _gate.WaitAsync();
         try
         {
+            if (_openShelves.TryGetValue(window, out var active) && active == groupId) return;
             _openShelves.Remove(window, out var previous);
             if (groupId is not null) _openShelves[window] = groupId;
             if (previous is not null && previous != groupId && !_openShelves.ContainsValue(previous))

@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Nothing to write yet</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Choose a target folder first.</value>
+  </data>
 
   <!-- ============ Target mode / structure / conflict policy ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Minimise to the tray when the window is closed</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Start minimised to the tray</value>
+    <value>Minimise to tray on logon startup</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Global shortcut (add to stash)</value>
@@ -879,7 +882,7 @@
     <value>Clear All Stash Boxes</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Are you sure you want to clear all stash boxes? All stashed items will be removed.</value>
+    <value>Are you sure you want to clear all stash boxes? All stashed items will be removed. The source files are not affected.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>All stash boxes have been cleared.</value>
@@ -888,7 +891,7 @@
     <value>Clear box</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Are you sure you want to clear stash box “{0}”? All stashed items in this box will be removed.</value>
+    <value>Are you sure you want to clear stash box “{0}”? All stashed items in this box will be removed. The source files are not affected.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>Stash box “{0}” has been cleared.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Open GitHub repository</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Items: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Copy full version info</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>The shelf contents changed. Review them and try again.</value></data>
 </root>

@@ -1,16 +1,30 @@
 # StashBay
 
-> 창 사이로 파일을 옮길 때 사용하는 초경량 임시 선반: 드래그해서 넣어두고, 끌어다 쓰고 끝 — 창을 나란히 띄워둘 필요가 없습니다.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+<em>창 사이로 파일을 옮길 때 사용하는 초경량 임시 선반: 드래그해서 넣어두고, 끌어다 쓰고 끝 — 창을 나란히 띄워둘 필요가 없습니다.</em>
 
 [⬇ 최신 버전 다운로드](https://github.com/rockbenben/stashbay/releases/latest)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+
+<details>
+<summary>언어</summary>
+
 [English](../../README.md) · [简体中文](../../README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [ไทย](README.th.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+
+</details>
 
 ![StashBay 콤팩트 선반: 화면 최상단에 머무는 미니 보관대 — 드래그해 담고 끌어다 쓰기](../../assets/shelf.png)
 
-Windows 데스크톱용 초경량 파일 중계 스테이션입니다. 모든 작업이 로컬에서 처리되며, 외부 업로드, 네트워크 연결, 계정 가입이 전혀 필요하지 않습니다. 간편하게 쓰고 닫는 미니멀 선반뿐만 아니라 스냅샷 백업과 원클릭 실행 취소를 지원하는 완전한 파일 워크벤치로도 활용할 수 있습니다.
+Windows용 가벼운 로컬 파일 선반입니다. 계정, 텔레메트리, 클라우드 업로드가 없으며, 사용자가 선택한 네트워크 공유 폴더로도 전송할 수 있습니다. 임시 선반처럼 쓰거나 Git 인식, 스냅샷 백업, 실행 취소를 지원하는 작업대로 활용할 수 있습니다.
+
+---
+
+## 빠른 시작
+
+1. **프로그램 다운로드**: [Releases](https://github.com/rockbenben/stashbay/releases/latest)에서 설치형 `StashBay-vx.y.z-setup.exe`(관리자 권한 불필요) 또는 무설치 포터블 `StashBay-vx.y.z-win-{x64,arm64}.zip`을 다운로드합니다.
+2. **선반 호출**: 단축키 <kbd>Win+Alt+S</kbd>를 누르면 현재 마우스 커서가 위치한 화면에 미니 선반이 즉시 열립니다. 파일 탐색기에서 이미 파일을 선택했다면 같은 단축키로 바로 보관됩니다.
+3. **파일 보관**: 탐색기에서 파일을 선택하고 <kbd>Win+Alt+S</kbd>를 다시 누르면(또는 선반으로 드래그하거나 마우스를 흔들면) 선택한 파일이 선반에 담깁니다.
+4. **일괄 드래그 아웃**: 선반의 파일 더미를 끌어 탐색기 창이나 앱으로 내보내세요. 모든 파일이 비워지면 선반이 자동으로 페이드아웃되며 닫힙니다.
 
 ---
 
@@ -18,30 +32,21 @@ Windows 데스크톱용 초경량 파일 중계 스테이션입니다. 모든 �
 
 | 항목 | 지원 사양 |
 | :--- | :--- |
-| **운영체제** | Windows 10 (1809+) / Windows 11 (x64 및 ARM64 기본 지원) |
+| **운영체제** | Windows 10 ([.NET 10](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)) / Windows 11 (x64 및 ARM64 기본 지원) |
 | **실행 환경** | 공식 설치형 및 포터블 버전은 런타임 내장(압축 해제 또는 실행 시 즉시 사용). 슬림 빌드는 .NET 10 데스크톱 런타임 필요 |
 | **보관 대상** | 모든 형식의 파일 및 다층 폴더(상대 경로 디렉터리 계층 완전 유지) |
 | **입력 방식** | 파일 탐색기 다중 선택, 클립보드 파일 목록, 마우스 흔들기 제스처 |
 | **복원 대상** | 로컬 디스크, 네트워크 공유 경로(UNC / 매핑된 드라이브), Git 저장소 |
 | **대용량 파일** | 2GB 초과 대용량 파일 지원, Windows 긴 경로(260자 초과) 지원 |
 | **권한 구조** | 기본적으로 일반 사용자 권한으로 실행(`%LOCALAPPDATA%\Programs`에 설치, UAC 불필요). 관리자 자동 시작 선택 가능 |
-| **데이터 저장 위치** | 기본 `%LOCALAPPDATA%\StashBay\`에 저장(레거시 `FileStash` 폴더 자동 호환) |
-
----
-
-## 빠른 시작
-
-1. **프로그램 다운로드**: [Releases](https://github.com/rockbenben/stashbay/releases/latest)에서 설치형 `StashBay-vx.y.z-setup.exe`(관리자 권한 불필요) 또는 무설치 포터블 `StashBay-vx.y.z-win-x64.zip`을 다운로드합니다.
-2. **선반 호출**: 단축키 <kbd>Win+Alt+S</kbd>를 누르면 현재 마우스 커서가 위치한 화면에 미니 선반이 즉시 열립니다.
-3. **파일 보관**: 탐색기에서 파일을 선택하고 <kbd>Win+Alt+S</kbd>를 다시 누르면(또는 선반으로 드래그하거나 마우스를 흔들면) 선택한 파일이 선반에 담깁니다.
-4. **일괄 드래그 아웃**: 선반 하단의 `[⤹ 총 X개 항목]` 핸들을 잡고 드래그하면 한 번의 제스처로 모든 파일을 대상 창이나 메신저로 내보낼 수 있습니다. 모든 파일이 비워지면 선반이 자동으로 페이드아웃되며 닫힙니다.
+| **데이터 저장 위치** | 기본 `%LOCALAPPDATA%\StashBay\`에 저장(레거시 `FileStash` 폴더 자동 호환); 설정: `%APPDATA%\StashBay\settings.json` |
 
 ---
 
 ## 핵심 기능
 
 ### 미니멀 파일 보관함 (DropPoint 스타일)
-* **원샷 일괄 드래그**: 하단 카운트 핸들을 끌어 모든 보관 파일을 파일 탐색기, 슬랙, 디스코드, 웹 브라우저 양식으로 한 번에 보낼 수 있습니다.
+* **원샷 일괄 드래그**: 선반의 파일 더미를 끌어 모든 보관 파일을 파일 탐색기, 슬랙, 디스코드, 웹 브라우저 양식으로 한 번에 보낼 수 있습니다.
 * **비우면 자동 닫힘**: 대상 폴더로 파일이 성공적으로 옮겨지면 목록에서 제외되며, 선반이 완전히 비워지면 창이 매끄럽게 사라집니다.
 * **커서 위치 추종 호출**: 단축키 실행 시 마우스가 있는 모니터로 창이 자동으로 배치되어 모니터를 넘나들며 창을 찾을 필요가 없습니다.
 * **마우스 흔들어 담기**: 파일 드래그 도중 커서를 좌우로 가볍게 흔들면 그 자리에서 선반이 펼쳐지며 파일이 자동 보관됩니다.
@@ -50,7 +55,7 @@ Windows 데스크톱용 초경량 파일 중계 스테이션입니다. 모든 �
 
 ### Git 브랜치 변경사항 보관 및 안전한 복원
 * **저장소 자동 인식**: 보관된 파일이 Git 저장소에 속한 경우 루트 디렉터리를 감지합니다. 브랜치 전환 시 알림이 표시되며 클릭 한 번으로 원래 위치에 복원할 수 있습니다.
-* **쓰기 전 잠금 감지**: 파일을 덮어쓰기 전에 Windows 재시작 관리자를 호출하여 Office나 IDE 등의 파일 잠금을 사전에 감지하고 불완전한 덮어쓰기를 방지합니다.
+* **잠금 진단**: 대상 파일이 사용 중이라 쓰기에 실패하면, StashBay는 Windows 재시작 관리자에게 어떤 프로그램(Word, Excel, IDE 등)이 파일을 잡고 있는지 물어 오류 메시지에 표시합니다.
 * **안전한 스냅샷 백업**: 파일 덮어쓰기 전 로컬 Blob 저장소에 자동 스냅샷을 생성하여 언제든 원클릭으로 실행 취소할 수 있습니다.
 * **해시 기반 중복 건너뛰기**: 내용이 완전히 같은 파일은 쓰기를 건너뛰고 기존 수정 시간을 유지하여 불필요한 빌드나 핫 리로드를 방지합니다.
 
@@ -95,7 +100,7 @@ Windows 데스크톱용 초경량 파일 중계 스테이션입니다. 모든 �
 | `--apply-here <경로>` | 보관함의 파일을 지정한 디렉터리로 복원 |
 | `--apply-original` | 상대 경로를 유지한 채 원래 위치로 복원(Git 브랜치 복원에 적합) |
 | `--show` | 메인 창 열기 및 표시 |
-| `--minimized` | 트레이에 최소화 상태로 실행(Windows 시작 프로그램용) |
+| `--minimized` | 트레이에 최소화 상태로 실행 |
 | `--quit` | 실행 중인 인스턴스 안전 종료 |
 | `--unregister-shell` | 우클릭 메뉴, 보내기 바로가기, 시작 프로그램 등록 해제 |
 

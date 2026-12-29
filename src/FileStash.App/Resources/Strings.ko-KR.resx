@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>아직 쓸 내용이 없습니다</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>먼저 대상 폴더를 선택하세요.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>창을 닫을 때 트레이로 최소화</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>시작할 때 트레이로 최소화</value>
+    <value>로그온 자동 시작 시 트레이로 최소화</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>전역 바로 가기(임시 보관 영역에 추가)</value>
@@ -879,7 +882,7 @@
     <value>모든 보관함 지우기</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>모든 보관함을 지울까요? 보관함 안의 모든 항목이 삭제됩니다.</value>
+    <value>모든 보관함을 지울까요? 보관함 안의 모든 항목이 삭제됩니다. 원본 파일은 영향을 받지 않습니다.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>모든 보관함을 비웠습니다.</value>
@@ -888,7 +891,7 @@
     <value>현재 보관함 비우기</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>“{0}” 보관함을 비울까요? 보관함 안의 모든 항목이 삭제됩니다.</value>
+    <value>“{0}” 보관함을 비울까요? 보관함 안의 모든 항목이 삭제됩니다. 원본 파일은 영향을 받지 않습니다.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>“{0}” 보관함을 비웠습니다.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub 저장소 열기</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0}개 · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>전체 버전 정보 복사</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>보관함 내용이 변경되었습니다. 확인 후 다시 시도하세요.</value></data>
 </root>

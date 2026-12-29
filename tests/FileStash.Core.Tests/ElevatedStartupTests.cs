@@ -56,6 +56,23 @@ public sealed class ElevatedStartupTests
         Assert.Equal(reason, result.Failure);
     }
 
+    [Fact]
+    public async Task InstalledCleanupRecognizesThePriorSiblingLayoutAndPreservesPortableStartup()
+    {
+        var target = NewTarget();
+        var portable = target with { Executable = @"D:\portable\StashBay.exe" };
+        var store = new StartupTestStore { TaskXml = ElevatedStartup.TaskXml(portable) };
+        var service = new LogonStartupService(store: store, target: target,
+            request: _ => throw new Exception("Unexpected UAC"));
+        Assert.Equal(StartupOutcome.Unchanged, (await service.UninstallInstalledAsync()).Outcome);
+        Assert.Equal(ElevatedStartup.TaskXml(portable), store.TaskXml);
+        store.TaskXml = null;
+        string sibling = Path.GetDirectoryName(target.Executable) + @"-needs-dotnet10\StashBay.exe";
+        store.WriteRun("FileStash", $"\"{sibling}\" --minimized");
+        Assert.Equal(StartupOutcome.Applied, (await service.UninstallInstalledAsync()).Outcome);
+        Assert.Null(store.ReadRun("FileStash"));
+    }
+
     private static StartupTarget NewTarget(bool useStartupShortcut = false) => ElevatedStartup.Target(
         new("StashBay.Tests." + Guid.NewGuid().ToString("N"), "StashBay.exe", "--elevated-logon", "FileStash", "--logon-startup",
             LogonDelaySeconds: 3, UseStartupShortcut: useStartupShortcut),

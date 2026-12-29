@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>لا يوجد ما يكتب بعد</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>اختر مجلد الوجهة أولاً.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>تصغير إلى شريط النظام عند إغلاق النافذة</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>البدء مصغَّرًا في شريط النظام</value>
+    <value>التصغير إلى شريط النظام عند بدء التشغيل مع Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>اختصار عام (إضافة إلى التخزين المؤقت)</value>
@@ -879,7 +882,7 @@
     <value>مسح جميع صناديق التخزين المؤقت</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>هل أنت متأكد من مسح جميع الصناديق؟ ستُحذف جميع العناصر المخزَّنة مؤقتًا.</value>
+    <value>هل أنت متأكد من مسح جميع الصناديق؟ ستُحذف جميع العناصر المخزَّنة مؤقتًا. لن تتأثر الملفات المصدر.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>تم مسح جميع صناديق التخزين المؤقت.</value>
@@ -888,7 +891,7 @@
     <value>مسح الصندوق الحالي</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>مسح الصندوق «{0}»؟ ستُحذف جميع العناصر الموجودة بداخله.</value>
+    <value>مسح الصندوق «{0}»؟ ستُحذف جميع العناصر الموجودة بداخله. لن تتأثر الملفات المصدر.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>تم مسح الصندوق «{0}».</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>فتح مستودع GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>العناصر: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>نسخ معلومات الإصدار الكاملة</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>تغيّرت محتويات الرف. راجعها وحاول مرة أخرى.</value></data>
 </root>

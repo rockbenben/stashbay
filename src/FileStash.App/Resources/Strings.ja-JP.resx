@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>書き込む内容がありません</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>先に保存先フォルダーを選択してください。</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>ウィンドウを閉じたときにトレイに最小化</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>起動時にトレイに最小化</value>
+    <value>自動起動時にトレイへ最小化</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>グローバルショートカット（一時保管に追加）</value>
@@ -879,7 +882,7 @@
     <value>すべての一時保管ボックスを消去</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>すべての一時保管ボックスを消去しますか？すべての項目が削除されます。</value>
+    <value>すべての一時保管ボックスを消去しますか？すべての項目が削除されます。元のファイルは影響を受けません。</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>すべての一時保管ボックスを消去しました。</value>
@@ -888,7 +891,7 @@
     <value>現在のボックスを消去</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>一時保管ボックス「{0}」を消去しますか？ボックス内のすべての項目が削除されます。</value>
+    <value>一時保管ボックス「{0}」を消去しますか？ボックス内のすべての項目が削除されます。元のファイルは影響を受けません。</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>一時保管ボックス「{0}」を消去しました。</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub リポジトリを開く</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0} 件 · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>バージョン情報をコピー</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>一時保管の内容が変わりました。確認してもう一度お試しください。</value></data>
 </root>

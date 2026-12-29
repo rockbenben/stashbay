@@ -155,11 +155,10 @@
     <Grid>
         <!-- ================= 紧凑暂存台（Transit Shelf） ================= -->
         <Border x:Name="CompactShell"
-                CornerRadius="12"
-                SizeChanged="OnCompactShellSizeChanged"
+                CornerRadius="0"
                 Background="{DynamicResource Brush.ShelfSurface}"
                 BorderBrush="{DynamicResource Brush.ShelfBorder}"
-                BorderThickness="1"
+                BorderThickness="0"
                 Visibility="{Binding IsCompact, Converter={StaticResource BoolToVisibility}}"
                 PreviewMouseLeftButtonDown="OnCompactDoubleClick">
             <Grid Background="Transparent">
@@ -218,6 +217,7 @@
                 <Border x:Name="ShelfExportSurface" Grid.Row="1"
                         Background="Transparent" Cursor="Hand"
                         Margin="18,0,18,4" Focusable="True"
+                        FocusVisualStyle="{StaticResource FocusRing}"
                         KeyDown="OnShelfExportKeyDown"
                         MouseEnter="OnShelfStackHover" MouseLeave="OnShelfStackHover"
                         ToolTip="{x:Static app:Strings.DragAllTooltip}"
@@ -284,7 +284,14 @@
                 </Grid>
 
                 <Border Grid.Row="2" Padding="14,8" Background="{DynamicResource Brush.ShelfSurface}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.ShelfSecondary}" TextTrimming="CharacterEllipsis"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.ShelfSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="{x:Static app:Strings.AbortButton}" Style="{StaticResource Button.Ghost}" Command="{Binding CancelCurrentOperationCommand}" Visibility="{Binding CanAbort, Converter={StaticResource BoolToVisibility}}" Margin="8,0,0,0"/>
+                    </Grid>
                 </Border>
             </Grid>
         </Border>
@@ -321,52 +328,52 @@
                         <TextBlock Text="{x:Static app:Strings.AppName}" Style="{StaticResource Text.Title}" VerticalAlignment="Center"/>
                     </StackPanel>
 
+                    <!-- 搜索过滤框 -->
+                    <Border WindowChrome.IsHitTestVisibleInChrome="True" Grid.Column="1" HorizontalAlignment="Left" Width="278" Height="30" Margin="24,0,12,0"
+                            Background="{DynamicResource Brush.SurfaceAlt}" BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Control}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchInputBox}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="M11 3a8 8 0 1 0 5.3 14l4.3 4.3 1.4-1.4-4.3-4.3A8 8 0 0 0 11 3zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"
+                                  Fill="{DynamicResource Brush.TextTertiary}" Width="12" Height="12" Margin="9,0,6,0" Stretch="Uniform" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static app:Strings.SearchPlaceholder}"
+                                           FontSize="12" Foreground="{DynamicResource Brush.TextTertiary}"
+                                           VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"/>
+                                <TextBox x:Name="SearchInputBox"
+                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent" BorderThickness="0" Padding="0,2" MinHeight="24"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{x:Static app:Strings.SearchPlaceholder}"/>
+                            </Grid>
+                            <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Width="24" Height="24" MinHeight="24" Padding="0" Margin="2,0,3,0"
+                                    Command="{Binding ClearSearchCommand}"
+                                    Click="OnClearSearchClick"
+                                    Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="{x:Static app:Strings.ClearSearchTooltip}"
+                                    AutomationProperties.Name="{x:Static app:Strings.ClearSearchTooltip}">
+                                <Path Data="M5 5L13 13M13 5L5 13" Stroke="{DynamicResource Brush.TextSecondary}" StrokeThickness="1.4" Width="8" Height="8" Stretch="Uniform"/>
+                            </Button>
+                        </Grid>
+                    </Border>
                     <!-- 右侧工具 + 窗口控制按钮 -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.AbortButton}" Style="{StaticResource Button.Ghost}" Command="{Binding CancelCurrentOperationCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" Margin="0,0,6,0"/>
-
-                        <!-- 搜索过滤框 -->
-                        <Border WindowChrome.IsHitTestVisibleInChrome="True" Width="205" Height="30" Margin="0,0,8,0"
-                                Background="{DynamicResource Brush.SurfaceSunken}" BorderThickness="1"
-                                CornerRadius="{DynamicResource Radius.Control}">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchInputBox}" Value="True">
-                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Path Grid.Column="0" Data="M11 3a8 8 0 1 0 5.3 14l4.3 4.3 1.4-1.4-4.3-4.3A8 8 0 0 0 11 3zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"
-                                      Fill="{DynamicResource Brush.TextTertiary}" Width="12" Height="12" Margin="9,0,6,0" Stretch="Uniform" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                                <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Static app:Strings.SearchPlaceholder}"
-                                               Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.TextTertiary}"
-                                               VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
-                                               Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"/>
-                                    <TextBox x:Name="SearchInputBox"
-                                             Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                             Background="Transparent" BorderThickness="0" Padding="0,2" MinHeight="24"
-                                             VerticalAlignment="Center"
-                                             AutomationProperties.Name="{x:Static app:Strings.SearchPlaceholder}"/>
-                                </Grid>
-                                <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Width="24" Height="24" MinHeight="24" Padding="0" Margin="2,0,3,0"
-                                        Command="{Binding ClearSearchCommand}"
-                                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}"
-                                        ToolTip="{x:Static app:Strings.ClearSearchTooltip}"
-                                        AutomationProperties.Name="{x:Static app:Strings.ClearSearchTooltip}">
-                                    <Path Data="M5 5L13 13M13 5L5 13" Stroke="{DynamicResource Brush.TextSecondary}" StrokeThickness="1.4" Width="8" Height="8" Stretch="Uniform"/>
-                                </Button>
-                            </Grid>
-                        </Border>
+                        <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.AbortButton}" Style="{StaticResource Button.Ghost}" Command="{Binding CancelCurrentOperationCommand}" Visibility="{Binding CanAbort, Converter={StaticResource BoolToVisibility}}" Margin="0,0,6,0"/>
 
                         <!-- 添加文件 -->
                         <Button WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding AddItemsCommand}" Padding="10,4" MinHeight="30" Height="30">
@@ -461,7 +468,10 @@
                         </Button>
                     </Grid>
 
-                    <ListBox Grid.Row="1" ctrl:WheelScroll.IsEnabled="True" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox x:Name="GroupList" Grid.Row="1" ctrl:WheelScroll.IsEnabled="True"
+                             IsVisibleChanged="OnGroupListVisibilityChanged" SelectionChanged="OnGroupSelectionChanged"
+                             SizeChanged="OnGroupListSizeChanged"
+                             ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ContextMenu>
                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                 <MenuItem Header="{x:Static app:Strings.NewGroupButton}" Command="{Binding NewGroupCommand}"/>
@@ -481,7 +491,7 @@
                                         <ControlTemplate TargetType="ListBoxItem">
                                             <Border x:Name="GroupCard" Margin="8,2" CornerRadius="9" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
                                                 <Grid>
-                                                    <Border x:Name="ActiveIndicator" Width="3" Height="18" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="2" Background="{DynamicResource Brush.Accent}" Visibility="Collapsed"/>
+                                                    <Border x:Name="ActiveIndicator" Width="3" Height="26" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="2" Background="{DynamicResource Brush.Accent}" Visibility="Collapsed"/>
                                                     <ContentPresenter/>
                                                 </Grid>
                                             </Border>
@@ -490,7 +500,7 @@
                                                     <Setter TargetName="GroupCard" Property="Background" Value="{DynamicResource Brush.Hover}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="GroupCard" Property="Background" Value="{DynamicResource Brush.SurfaceElevated}"/>
+                                                    <Setter TargetName="GroupCard" Property="Background" Value="{DynamicResource Brush.AccentSoft}"/>
                                                     <Setter TargetName="GroupCard" Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
                                                     <Setter TargetName="ActiveIndicator" Property="Visibility" Value="Visible"/>
                                                 </Trigger>
@@ -604,7 +614,6 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- 内容区顶部栏：当前箱名称 + 摘要 + 拖出全部 + 清空当前箱 + 视图模式切换 -->
                     <Grid Grid.Row="0" Margin="20,14,16,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -612,8 +621,8 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding CompactHeader}" Style="{StaticResource Text.Title}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding CompactHeader}"/>
-                            <TextBlock Text="{Binding StatusSummary}" Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusSummary}"/>
+                            <TextBlock Text="{Binding CompactHeader}" Style="{StaticResource Text.Title}" FontSize="19" TextTrimming="CharacterEllipsis" ToolTip="{Binding CompactHeader}"/>
+                            <TextBlock Text="{Binding StatusSummary}" FontSize="12" Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusSummary}"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -633,15 +642,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource Button.IconOnly}"
-                                    Command="{Binding ClearCurrentBoxCommand}"
-                                    ToolTip="{x:Static app:Strings.ClearBoxButton}"
-                                    Visibility="{Binding HasNoItems, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"
-                                    Margin="0,0,8,0"
-                                    AutomationProperties.Name="{x:Static app:Strings.ClearBoxButton}">
-                                <Path Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Fill="{DynamicResource Brush.TextSecondary}" Width="13" Height="13" Stretch="Uniform"/>
-                            </Button>
-
                             <Border VerticalAlignment="Center" Background="{DynamicResource Brush.SurfaceSunken}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="{DynamicResource Radius.Control}" Padding="3">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Content="{x:Static app:Strings.ViewModeTree}" GroupName="WorkbenchView" Style="{StaticResource Segment.Option}" IsChecked="{Binding WorkbenchViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Tree}"/>
@@ -650,6 +650,15 @@
                                     <RadioButton Content="{x:Static app:Strings.ViewModeIcons}" GroupName="WorkbenchView" Style="{StaticResource Segment.Option}" IsChecked="{Binding WorkbenchViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Icons}"/>
                                 </StackPanel>
                             </Border>
+
+                            <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource Button.IconOnly}"
+                                    Command="{Binding ClearCurrentBoxCommand}"
+                                    ToolTip="{x:Static app:Strings.ClearBoxButton}"
+                                    Visibility="{Binding HasNoItems, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"
+                                    Margin="8,0,0,0"
+                                    AutomationProperties.Name="{x:Static app:Strings.ClearBoxButton}">
+                                <Path Data="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" Fill="{DynamicResource Brush.TextSecondary}" Width="13" Height="13" Stretch="Uniform"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
 
@@ -766,12 +775,10 @@
 
                                     <!-- 第 3 列：状态胶囊（悬停顶层暂存项时切换为快捷操作按钮） -->
                                     <Grid Grid.Column="3" VerticalAlignment="Center">
-                                        <Border HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                Background="{Binding StatusBadgeBackground}" CornerRadius="{DynamicResource Radius.Pill}" Padding="7,2"
+                                        <Border Tag="{Binding AsItem.SourceBadgeTone}" Padding="7,2"
                                                 Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
                                             <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Opacity" Value="1"/>
+                                                <Style TargetType="Border" BasedOn="{StaticResource StatusBadge}">
                                                     <Style.Triggers>
                                                         <MultiDataTrigger>
                                                             <MultiDataTrigger.Conditions>
@@ -784,8 +791,9 @@
                                                 </Style>
                                             </Border.Style>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center" Fill="{Binding StatusBrush}"/>
-                                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Foreground="{Binding StatusBrush}" FontWeight="Medium" Text="{Binding StatusText}"/>
+                                                <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                         Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
+                                                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Caption}" FontWeight="Medium" Text="{Binding StatusText}"/>
                                             </StackPanel>
                                         </Border>
 
@@ -860,7 +868,7 @@
                     <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                                 Visibility="{Binding HasSearchNoMatches, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{x:Static app:Strings.SearchNoMatches}" Style="{StaticResource Text.Title}" Foreground="{DynamicResource Brush.TextSecondary}" HorizontalAlignment="Center"/>
-                        <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="{x:Static app:Strings.ClearSearchTooltip}" Command="{Binding ClearSearchCommand}"/>
+                        <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="{x:Static app:Strings.ClearSearchTooltip}" Command="{Binding ClearSearchCommand}" Click="OnClearSearchClick"/>
                     </StackPanel>
 
                     <!-- 空台面：托盘货架风格空态引导 -->
@@ -894,7 +902,7 @@
             </Grid>
 
             <!-- ================= 底部写回工作栏 ================= -->
-            <Border Grid.Row="2" Style="{StaticResource ActionBar}">
+            <Border Grid.Row="2" Style="{StaticResource ActionBar}" Padding="0,8,0,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -902,7 +910,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
+                    <Grid Grid.Row="0" Margin="16,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -947,33 +955,34 @@
                     </Grid>
 
                     <!-- 落点预览 + 主操作按钮 -->
-                    <Grid Grid.Row="1" Margin="0,6,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Grid Grid.Column="0" VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{Binding WillWriteCaption}" Visibility="{Binding HasDestination, Converter={StaticResource BoolToVisibility}}"/>
-                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{x:Static app:Strings.NothingToWrite}" Visibility="{Binding HasDestination, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"/>
+                    <Border Grid.Row="1" Margin="0,4,0,0" Padding="16,8,16,10"
+                            BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.Surface}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                                <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.UndoLastButton}" Command="{Binding UndoLastCommand}" Style="{StaticResource Button.Ghost}"/>
+                                <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.PreviewButton}" Margin="8,0,0,0" MinWidth="72" Command="{Binding PreviewCommand}"/>
+                                <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.ApplyButton}" Margin="8,0,0,0" MinWidth="96" Style="{StaticResource Button.Primary}" Command="{Binding ApplyCommand}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource Text.Mono.Primary.Gap}" Text="{Binding DestinationPreview}" TextTrimming="CharacterEllipsis" Visibility="{Binding HasDestination, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding DestinationPreview}"/>
-                        </Grid>
-
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.UndoLastButton}" Command="{Binding UndoLastCommand}" Style="{StaticResource Button.Ghost}"/>
-                            <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.PreviewButton}" Margin="8,0,0,0" Command="{Binding PreviewCommand}"/>
-                            <Button WindowChrome.IsHitTestVisibleInChrome="True" Content="{x:Static app:Strings.ApplyButton}" Margin="8,0,0,0" Style="{StaticResource Button.Primary}" Command="{Binding ApplyCommand}"/>
-                        </StackPanel>
-                    </Grid>
+                            <DockPanel VerticalAlignment="Center">
+                                <Path Width="16" Height="14" Stretch="Uniform" Margin="0,0,8,0"
+                                      Data="M2,5 Q2,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,20 20,20 H4 Q2,20 2,18 Z M2,9 H22"
+                                      Stroke="{DynamicResource Brush.Accent}" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{Binding DestinationHint}"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding DestinationHint}"
+                                           Visibility="{Binding HasDestination, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}"/>
+                                <DockPanel ToolTip="{Binding DestinationPreview}" Visibility="{Binding HasDestination, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{Binding WillWriteCaption}"/>
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding DestinationFileName}" FontWeight="SemiBold" Margin="6,0,10,0"
+                                               Foreground="{DynamicResource Brush.TextPrimary}" MaxWidth="190" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding DestinationDirectory}" FontFamily="{DynamicResource Font.Mono}"
+                                               Foreground="{DynamicResource Brush.TextSecondary}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </DockPanel>
+                        </DockPanel>
+                    </Border>
 
                     <!-- 批量任务进度 -->
-                    <Grid Grid.Row="2" Margin="0,8,0,0" VerticalAlignment="Center" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Grid.Row="2" Margin="16,8" VerticalAlignment="Center" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -986,11 +995,11 @@
         </Grid>
 
         <!-- ================= 拖拽悬停反馈 ================= -->
-        <Border x:Name="DropOverlay" Visibility="Collapsed" Opacity="0" Margin="1" CornerRadius="{DynamicResource Radius.Panel}" BorderThickness="0" Background="{DynamicResource Brush.ShelfSurface}" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-            <Border.RenderTransform>
-                <ScaleTransform ScaleX="1" ScaleY="1"/>
-            </Border.RenderTransform>
-            <Grid>
+        <Border x:Name="DropOverlay" Visibility="Collapsed" Opacity="0" Margin="0" CornerRadius="0" BorderThickness="0" Background="{DynamicResource Brush.ShelfSurface}" IsHitTestVisible="False">
+            <Grid x:Name="DropOverlayContent" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                </Grid.RenderTransform>
                 <Rectangle Margin="14" RadiusX="12" RadiusY="12" Stroke="{DynamicResource Brush.Accent}" Opacity="0.88" StrokeThickness="1.5" StrokeDashArray="4,4" StrokeDashCap="Round"/>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <ContentControl ContentTemplate="{StaticResource ShelfFileStackGlyph}" Width="56" Height="56" Margin="0,0,0,14"/>

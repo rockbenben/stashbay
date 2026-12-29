@@ -5,9 +5,9 @@ namespace FileStash.App.Startup;
 /// <param name="ApplyHerePath">--apply-here 后面跟的目录。</param>
 /// <param name="ApplyOriginal">--apply-original。</param>
 /// <param name="GroupName">--group 后面跟的组名。</param>
-/// <param name="Minimized">--minimized（开机自启）。</param>
+/// <param name="Minimized">--minimized（启动时最小化到托盘；开机自启改用 --logon-startup，管理员任务用 --elevated-logon）。</param>
 /// <param name="ElevatedRetryOperationId">--elevated-retry 后面跟的操作 ID。</param>
-/// <param name="Show">--show（重启自己时用，忽略"启动时最小化"）。</param>
+/// <param name="Show">--show（重启自己时用，忽略最小化启动）。</param>
 /// <param name="UnregisterShell">--unregister-shell（卸载时清掉右键菜单与自启）。</param>
 /// <param name="Quit">--quit（让正在运行的那个实例退出）。</param>
 public sealed record CommandLine(

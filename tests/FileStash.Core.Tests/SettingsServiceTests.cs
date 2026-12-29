@@ -101,6 +101,7 @@ public sealed class SettingsServiceTests : IDisposable
             HistoryRetentionDays = 7,
             ExcludeGlobs = ["**/node_modules/**"],
             LastGroupId = "group-1",
+            LastTargetDirectory = "chosen/target",
             WindowBounds = new WindowBounds { X = 10, Y = 20, Width = 1024, Height = 768 },
         };
 
@@ -116,6 +117,7 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(7, _service.Current.HistoryRetentionDays);
         Assert.Equal(["**/node_modules/**"], _service.Current.ExcludeGlobs);
         Assert.Equal("group-1", _service.Current.LastGroupId);
+        Assert.Equal("chosen/target", _service.Current.LastTargetDirectory);
         Assert.Equal(1024, _service.Current.WindowBounds!.Width);
     }
 

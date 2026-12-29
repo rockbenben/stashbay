@@ -1,16 +1,30 @@
 # StashBay
 
-> 跨視窗倒騰檔案的極簡中轉擱架：拖進來放著，拖出去用掉，無需並排開視窗。
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 開源計畫 #048](https://img.shields.io/badge/365%20%E9%96%8B%E6%BA%90%E8%A8%88%E7%95%AB-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+<em>跨視窗倒騰檔案的極簡中轉擱架：拖進來放著，拖出去用掉，無需並排開視窗。</em>
 
 [⬇ 下載最新版](https://github.com/rockbenben/stashbay/releases/latest)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 開源計畫 #048](https://img.shields.io/badge/365%20%E9%96%8B%E6%BA%90%E8%A8%88%E7%95%AB-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+
+<details>
+<summary>其他語言</summary>
+
 [English](../../README.md) · [简体中文](../../README.zh.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [ไทย](README.th.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+
+</details>
 
 ![StashBay 緊湊擱架：一個置頂小卡片架，拖進來放著，拖出去用掉](../../assets/shelf.png)
 
-Windows 桌面端輕量檔案中轉站。全部本機執行，零上傳、不聯網、免註冊。既是用完即走的極簡中轉架，也是支援改動備份與一鍵還原的完整檔案工作台。
+Windows 桌面端的輕量檔案中轉擱架。免註冊、無遙測、不上傳雲端；可選擇網路共用資料夾為目的地。既能用作暫存擱架，也能用作支援 Git 識別、快照備份與復原的完整工作臺。
+
+---
+
+## 快速開始
+
+1. **取得程式**：從 [Releases](https://github.com/rockbenben/stashbay/releases/latest) 下載安裝包 `StashBay-vx.y.z-setup.exe`（免管理員權限）或免安裝綠色包 `StashBay-vx.y.z-win-{x64,arm64}.zip`。
+2. **喚出擱架**：按下快捷鍵 <kbd>Win+Alt+S</kbd>，迷你擱架即刻在當前滑鼠游標所在螢幕展開。若檔案總管中已選取檔案，同一快捷鍵會直接將其暫存。
+3. **放入檔案**：在檔案總管中選取檔案，再次按下 <kbd>Win+Alt+S</kbd>（或拖入擱架、或晃動滑鼠），選取的檔案立刻入箱。
+4. **一鍵拖出**：直接拖住擱架上的檔案堆疊，拖入目標視窗或應用程式即可。檔案全部移出後擱架自動淡出關閉。
 
 ---
 
@@ -18,30 +32,21 @@ Windows 桌面端輕量檔案中轉站。全部本機執行，零上傳、不聯
 
 | 維度 | 支援規格 |
 | :--- | :--- |
-| **作業系統** | Windows 10 (1809+) / Windows 11（原生支援 x64 與 ARM64） |
+| **作業系統** | Windows 10 ([.NET 10](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)) / Windows 11（原生支援 x64 與 ARM64） |
 | **執行依賴** | 官方安裝版與免安裝版均內建執行階段，解壓/按兩下即用；精簡版需 .NET 10 桌面執行階段 |
 | **暫存對象** | 任意格式檔案、多層資料夾（完整保留相對目錄層級） |
 | **輸入來源** | 檔案總管多選、剪貼簿檔案清單、滑鼠晃動自動入箱 |
 | **寫回目標** | 本機硬碟、網路共用路徑（UNC / 對應磁碟機代號）、Git 程式碼儲存庫 |
 | **大檔案支援** | 支援單個 >2GB 大檔案，支援 Windows 長路徑（>260 字元） |
 | **權限機制** | 預設一般使用者權限執行（安裝在 `%LOCALAPPDATA%\Programs` 免提權）；可選註冊管理員自啟 |
-| **資料位置** | 預設儲存在 `%LOCALAPPDATA%\StashBay\`，自動相容舊版 `FileStash` 目錄 |
-
----
-
-## 快速開始
-
-1. **取得程式**：從 [Releases](https://github.com/rockbenben/stashbay/releases/latest) 下載安裝包 `StashBay-vx.y.z-setup.exe`（免管理員權限）或免安裝綠色包 `StashBay-vx.y.z-win-x64.zip`。
-2. **喚出擱架**：按下快捷鍵 <kbd>Win+Alt+S</kbd>，迷你擱架即刻在當前滑鼠游標所在螢幕展開。
-3. **放入檔案**：在檔案總管中選取檔案，再次按下 <kbd>Win+Alt+S</kbd>（或拖入擱架、或晃動滑鼠），選取的檔案立刻入箱。
-4. **一鍵拖出**：拖住擱架底部的 `[⤹ 共 X 項]` 控點，一次拖曳即可將所有檔案拖入目標視窗或通訊軟體。檔案全部移出後擱架自動淡出關閉。
+| **資料位置** | 預設儲存在 `%LOCALAPPDATA%\StashBay\`，自動相容舊版 `FileStash` 目錄；設定：`%APPDATA%\StashBay\settings.json` |
 
 ---
 
 ## 核心特性
 
 ### 極簡中轉擱架（DropPoint 體驗）
-* **一鍵批次匯出**：拖曳底部計數把手，單個手勢將整箱檔案一次性拖至檔案總管、通訊軟體或瀏覽器表單。
+* **一鍵批次匯出**：直接拖曳擱架上的檔案堆疊，單個手勢即可將整箱檔案一次性拖至檔案總管、通訊軟體或瀏覽器表單。
 * **拖出即清空**：檔案成功落入目標後自動從架上移除；架空後視窗平滑淡出，無需手動整理。
 * **跟隨游標喚醒**：全域快速鍵呼出時自動定位至當前滑鼠所在顯示器，無需跨螢幕尋找視窗。
 * **晃動滑鼠入架**：拖選檔案時輕晃游標即可原地呼出擱架並自動暫存。
@@ -50,7 +55,7 @@ Windows 桌面端輕量檔案中轉站。全部本機執行，零上傳、不聯
 
 ### Git 分支改動託管與安全寫回
 * **儲存庫智慧感知**：暫存檔案歸屬 Git 儲存庫時，自動解析儲存庫根目錄；切換分支時快顯提醒，支援一鍵寫回原位。
-* **寫前佔用檢測**：寫回前自動呼叫 Windows 重啟管理員檢測檔案佔用（如 Word、Excel、IDE），防止寫入中斷損壞。
+* **佔用診斷**：寫回因目標檔案被佔用而失敗時，自動透過 Windows 重啟管理員查明佔用程式（如 Word、Excel、IDE），並在錯誤提示中點名。
 * **覆寫安全備份**：任何檔案被覆寫前均自動快照備份至本機 Blob 內容定址庫，支援一鍵復原。
 * **內容雜湊比對**：內容一致時自動跳過寫入，保留原始修改時間，避免觸發無謂的專案重新建置或熱重載。
 
@@ -95,7 +100,7 @@ Windows 桌面端輕量檔案中轉站。全部本機執行，零上傳、不聯
 | `--apply-here <目錄>` | 將當前暫存箱內容寫回至指定目錄 |
 | `--apply-original` | 依原始相對路徑原路寫回（適合 Git 分支復原） |
 | `--show` | 喚出並顯示主視窗介面 |
-| `--minimized` | 最小化無訊息啟動至系統匣（用於系統自啟） |
+| `--minimized` | 最小化無訊息啟動至系統匣 |
 | `--quit` | 安全結束正在執行的執行個體 |
 | `--unregister-shell` | 清除右鍵功能表、傳送到捷徑及開機自啟項目 |
 

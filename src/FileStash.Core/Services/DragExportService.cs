@@ -24,7 +24,14 @@ public sealed class DragExportService : IDragExportService
         _paths = paths;
     }
 
-    public async Task<IReadOnlyList<string>> MaterializeAsync(IReadOnlyList<StashItem> items, CancellationToken ct)
+    public Task<IReadOnlyList<string>> MaterializeAsync(IReadOnlyList<StashItem> items, CancellationToken ct) =>
+        MaterializeAsync(items, null, ct);
+
+    public Task<IReadOnlyList<string>> MaterializeAsync(StashSnapshot snapshot, CancellationToken ct) =>
+        MaterializeAsync(snapshot.Items, snapshot.Entries, ct);
+
+    private async Task<IReadOnlyList<string>> MaterializeAsync(IReadOnlyList<StashItem> items,
+        ILookup<string, StashEntry>? captured, CancellationToken ct)
     {
         if (items.Count == 0)
         {
@@ -39,14 +46,16 @@ public sealed class DragExportService : IDragExportService
         {
             var names = new PathMapper.MappingContext();
             var topLevel = new List<string>();
+            var byItem = captured ?? (await _entries.GetByItemsAsync(items.Select(item => item.Id).ToArray(), ct))
+                .ToLookup(entry => entry.ItemId);
             foreach (var item in items)
             {
                 ct.ThrowIfCancellationRequested();
                 var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(item.SourcePath));
                 var top = Path.Combine(exportRoot, names.ReserveFlattenName(name));
-                var entries = await _entries.GetByItemAsync(item.Id, ct);
+                var entries = byItem[item.Id].ToArray();
                 if (item.Kind == StashItemKind.File
-                    && (entries.Count != 1 || entries[0].IsDirectory || entries[0].Sha256 is null))
+                    && (entries.Length != 1 || entries[0].IsDirectory || entries[0].Sha256 is null))
                     throw new IOException(item.SourcePath);
                 if (item.Kind == StashItemKind.Folder)
                     Directory.CreateDirectory(top);
@@ -68,7 +77,7 @@ public sealed class DragExportService : IDragExportService
                         await ZoneIdentifier.WriteAsync(targetPath, entry.ZoneIdentifier, ct);
                     }
                 }
-                if (entries.Count > 0 || item.Kind == StashItemKind.Folder)
+                if (entries.Length > 0 || item.Kind == StashItemKind.Folder)
                     topLevel.Add(top);
             }
             return topLevel;

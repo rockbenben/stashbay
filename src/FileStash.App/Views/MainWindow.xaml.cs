@@ -5,6 +5,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using FileStash.App.Controls;
 using FileStash.App.Services;
@@ -32,9 +33,12 @@ public partial class MainWindow : Window
     private const double CompactDefaultHeight = 220;
 
     private const double CompactMaxHeight = 480;
+    private const int WmNcLButtonDblClk = 0x00A3;
+    private static readonly IntPtr HtCaption = new(2);
 
     private Point _dragStart;
     private ItemViewModel? _dragCandidate;
+    private HwndSource? _hwndSource;
 
     /// <summary>展开之前工作台在哪儿，收起小面板时好还原。</summary>
     private Rect _workbenchBounds;
@@ -72,7 +76,16 @@ public partial class MainWindow : Window
             RestoreWindowBounds();
         }
 
-        SourceInitialized += (_, _) => WindowEffects.SetShelfChrome(this, ViewModel.IsCompact);
+        SourceInitialized += (_, _) =>
+        {
+            ApplyShelfChrome();
+            if (ViewModel.IsCompact)
+            {
+                MaxHeight = ComputeCompactMaxHeight(WindowEffects.GetWindowWorkArea(this).Height);
+            }
+            _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
+            _hwndSource?.AddHook(WndProc);
+        };
         StateChanged += OnWindowStateChanged;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.RestoreSucceeded += OnRestoreSucceeded;
@@ -83,6 +96,8 @@ public partial class MainWindow : Window
         IsVisibleChanged += async (_, _) => await UpdateLifetimeAsync();
         Closed += async (_, _) =>
         {
+            _hwndSource?.RemoveHook(WndProc);
+            _hwndSource = null;
             ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             ViewModel.RestoreSucceeded -= OnRestoreSucceeded;
             await UpdateLifetimeAsync(closing: true);
@@ -178,10 +193,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmNcLButtonDblClk && wParam == HtCaption && ViewModel.IsCompact)
+        {
+            _dragCandidate = null;
+            _isDraggingAllCandidate = false;
+            ViewModel.IsCompact = false;
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    internal static double ComputeCompactMaxHeight(double workAreaHeight) =>
+        Math.Min(CompactMaxHeight, Math.Max(workAreaHeight - 32, CompactMinHeight));
+
+    internal void ApplyShelfChrome() => ApplyShelfChrome(ViewModel.IsCompact);
+
+    private void ApplyShelfChrome(bool compact)
+    {
+        var hasNativeFrame = WindowEffects.SetShelfChrome(this, compact);
+        var fallbackBorder = compact && !hasNativeFrame ? 1 : 0;
+        CompactShell.BorderThickness = new Thickness(fallbackBorder);
+        DropOverlay.Margin = new Thickness(fallbackBorder);
+    }
+
     private void ApplyMode(bool compact)
     {
         SetResourceReference(BackgroundProperty, compact ? "Brush.ShelfSurface" : "Brush.Surface");
-        WindowEffects.SetShelfChrome(this, compact);
+        ApplyShelfChrome(compact);
         if (compact)
         {
             WorkbenchRoot.Margin = new Thickness(0);
@@ -203,7 +243,7 @@ public partial class MainWindow : Window
             MinWidth = CompactMinWidth;
             MinHeight = CompactMinHeight;
             MaxWidth = 440;
-            MaxHeight = CompactMaxHeight;
+            MaxHeight = ComputeCompactMaxHeight(workArea.Height);
 
             Width = _compactSize.Width;
             Height = _compactSize.Height;
@@ -338,7 +378,15 @@ public partial class MainWindow : Window
     {
         if (!App.InSmoke)
         {
-            SaveWindowBounds();
+            try
+            {
+                SaveWindowBounds();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                // A failed geometry save must not prevent hiding or shutting down.
+                System.Diagnostics.Trace.TraceWarning("Unable to save window bounds: {0}", ex.Message);
+            }
         }
 
         if (App.IsShuttingDown)
@@ -358,6 +406,16 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Hide();
+            return;
+        }
+
+        // Closing the primary window with CloseToTray disabled must end the process, as the
+        // setting promises. Leaving it open-less in the tray strands the app: a closed window
+        // cannot be shown again, so the tray entries and global hotkeys would silently do nothing.
+        if (!ViewModel.IsCompact && ReferenceEquals(this, Application.Current.MainWindow)
+            && Application.Current is App app)
+        {
+            app.ShutdownApplication();
         }
     }
 
@@ -548,7 +606,7 @@ public partial class MainWindow : Window
                         fade.Completed += async (_, _) =>
                         {
                             container.Opacity = 1.0;
-                            await ViewModel.RemoveItemDirectCommand.ExecuteAsync(item);
+                            await ViewModel.RemoveDeliveredSnapshotsAsync([item.Item]);
                             CheckAutoDismiss();
                         };
                         container.BeginAnimation(UIElement.OpacityProperty, fade);
@@ -556,7 +614,7 @@ public partial class MainWindow : Window
                     else
                     {
                         if (container is not null) container.Opacity = 1;
-                        await ViewModel.RemoveItemDirectCommand.ExecuteAsync(item);
+                        await ViewModel.RemoveDeliveredSnapshotsAsync([item.Item]);
                         CheckAutoDismiss();
                     }
                 }
@@ -639,6 +697,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnGroupListVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) => RevealSelectedGroup();
+
+    private void OnGroupSelectionChanged(object sender, SelectionChangedEventArgs e) => RevealSelectedGroup();
+
+    private void OnGroupListSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Height < e.PreviousSize.Height)
+            RevealSelectedGroup();
+    }
+
+    private void RevealSelectedGroup()
+    {
+        if (GroupList.IsVisible && GroupList.SelectedItem is { } selected)
+            GroupList.ScrollIntoView(selected);
+    }
+
+    private void OnClearSearchClick(object sender, RoutedEventArgs e) => SearchInputBox.Focus();
+
     private void OnShelfExportKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && !ViewModel.IsBusy)
@@ -714,7 +790,7 @@ public partial class MainWindow : Window
         _dropOverlayActive = true;
         DropOverlay.Visibility = Visibility.Visible;
         SetDragOpacity(DropOverlay, 1, 160);
-        if (WindowEffects.AnimationsEnabled && DropOverlay.RenderTransform is ScaleTransform scale)
+        if (WindowEffects.AnimationsEnabled && DropOverlayContent.RenderTransform is ScaleTransform scale)
         {
             var settle = new DoubleAnimation(0.96, 1, TimeSpan.FromMilliseconds(240))
             {
@@ -774,7 +850,7 @@ public partial class MainWindow : Window
 
     private void OnDragAllPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ViewModel.Items.Count == 0 || ViewModel.IsBusy || _isDraggingOut || _preparingDragAll)
+        if (ViewModel.HasNoItems || ViewModel.IsBusy || _isDraggingOut || _preparingDragAll)
         {
             return;
         }
@@ -805,7 +881,7 @@ public partial class MainWindow : Window
     /// <summary>一次性把暂存箱中的所有文件物化并拖出到外部目标（DropPoint 风格批量中转）。</summary>
     private async Task StartDragAllAsync(DependencyObject source)
     {
-        if (ViewModel.Items.Count == 0 || ViewModel.IsBusy || _isDraggingOut || _preparingDragAll)
+        if (ViewModel.HasNoItems || ViewModel.IsBusy || _isDraggingOut || _preparingDragAll)
         {
             return;
         }
@@ -813,8 +889,7 @@ public partial class MainWindow : Window
         _preparingDragAll = true;
         try
         {
-            var exportedItems = ViewModel.Items.ToList();
-            var paths = await ViewModel.MaterializeForDragAsync(exportedItems.Select(item => item.Item).ToList());
+            var (exportedItems, paths) = await ViewModel.PrepareDragAsync();
             if (paths.Count == 0)
             {
                 return;
@@ -829,7 +904,7 @@ public partial class MainWindow : Window
             {
                 if (_settings.Current.RemoveAfterDragExport)
                 {
-                    await ViewModel.RemoveExportedItemsAsync(exportedItems.Select(item => item.Id).ToArray());
+                    await ViewModel.RemoveDeliveredSnapshotsAsync(exportedItems);
                     CheckAutoDismiss();
                 }
             }
@@ -841,17 +916,12 @@ public partial class MainWindow : Window
         finally { _preparingDragAll = false; HideDropOverlay(); }
     }
 
-    private void OnCompactShellSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        CompactShell.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
-    }
-
     private void OnRestoreSucceeded() => DismissCompactShelf();
 
     /// <summary>Only empty-shelf dismissal depends on the retention preference.</summary>
     private void CheckAutoDismiss()
     {
-        if (_settings.Current.AutoDismissWhenEmpty && ViewModel.Items.Count == 0)
+        if (_settings.Current.AutoDismissWhenEmpty && ViewModel.HasNoItems)
             DismissCompactShelf();
     }
 
@@ -881,6 +951,12 @@ public partial class MainWindow : Window
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
     {
+        if (ViewModel.IsCompact && WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+            return;
+        }
+
         var maximized = !ViewModel.IsCompact && WindowState == WindowState.Maximized;
         WorkbenchRoot.Margin = maximized ? new Thickness(7) : new Thickness(0);
         if (MaximizeGlyph is not null)

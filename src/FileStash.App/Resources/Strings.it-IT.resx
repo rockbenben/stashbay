@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Non c'è ancora nulla da scrivere</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Scegli prima una cartella di destinazione.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Riduci nell'area di notifica alla chiusura della finestra</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Avvia ridotto nell'area di notifica</value>
+    <value>Riduci nell'area di notifica all'avvio con Windows</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Tasti di scelta rapida globali (aggiungi all'area di deposito)</value>
@@ -879,7 +882,7 @@
     <value>Cancella tutte le caselle</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Vuoi davvero cancellare tutte le caselle? Tutti gli elementi depositati verranno eliminati.</value>
+    <value>Vuoi davvero cancellare tutte le caselle? Tutti gli elementi depositati verranno eliminati. I file di origine non saranno interessati.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Tutte le caselle sono state cancellate.</value>
@@ -888,7 +891,7 @@
     <value>Svuota casella corrente</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>Svuotare la casella "{0}"? Tutti gli elementi al suo interno verranno eliminati.</value>
+    <value>Svuotare la casella "{0}"? Tutti gli elementi al suo interno verranno eliminati. I file di origine non saranno interessati.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>La casella "{0}" è stata svuotata.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>Apri repository GitHub</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Elementi: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Copia informazioni sulla versione</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Il contenuto è cambiato. Controllalo e riprova.</value></data>
 </root>

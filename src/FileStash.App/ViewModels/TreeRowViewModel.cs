@@ -29,12 +29,6 @@ public abstract partial class TreeRowViewModel : ObservableObject
 
     public virtual string AddedText => string.Empty;
 
-    /// <summary>状态列的前景色。</summary>
-    public virtual Brush? StatusBrush => null;
-
-    /// <summary>状态胶囊的背景色。</summary>
-    public virtual Brush? StatusBadgeBackground => null;
-
     public virtual ImageSource? FileIcon => null;
 
     public virtual bool IsFolder => false;
@@ -80,7 +74,7 @@ public sealed partial class ItemViewModel : TreeRowViewModel
             : Item.RelativePath;
 
     /// <summary>
-    /// 紧凑面板里一行的提示：那里只有 320 DIP，状态词放不下，只能靠 tooltip 交代。
+    /// 紧凑面板里一行的提示：面板窄（默认 220 DIP），状态词放不下，只能靠 tooltip 交代。
     /// </summary>
     public string CompactToolTip => string.IsNullOrEmpty(StatusText)
         ? SourcePath
@@ -116,24 +110,21 @@ public sealed partial class ItemViewModel : TreeRowViewModel
     /// <summary>算出来的源状态本身（名字要据此变暗，不能只靠一颗点）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSourceMissing))]
+    [NotifyPropertyChangedFor(nameof(SourceBadgeTone))]
     private ItemSourceState? _sourceState;
 
     public bool IsSourceMissing => SourceState == ItemSourceState.Missing;
 
+    public BadgeTone SourceBadgeTone => SourceState switch
+    {
+        ItemSourceState.Modified => BadgeTone.Warning,
+        ItemSourceState.Missing => BadgeTone.Danger,
+        _ => BadgeTone.Neutral,
+    };
+
     public override bool IsItemRow => true;
 
     public override ItemViewModel? AsItem => this;
-
-    /// <summary>源状态对应的颜色。</summary>
-    [ObservableProperty]
-    private Brush? _statusBrush;
-
-    /// <summary>源状态胶囊背景色。</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusBadgeBackground))]
-    private Brush? _statusBadgeBrush;
-
-    public override Brush? StatusBadgeBackground => StatusBadgeBrush;
 
     /// <summary>文件夹默认展开。</summary>
     [ObservableProperty]
@@ -201,9 +192,10 @@ public sealed partial class EntryViewModel : TreeRowViewModel
 /// <summary>一个暂存组。</summary>
 public sealed partial class GroupViewModel : TreeRowViewModel
 {
-    public GroupViewModel(StashGroup group)
+    public GroupViewModel(StashGroup group, ShelfSummary summary)
     {
         Group = group;
+        Summary = summary;
     }
 
     public StashGroup Group { get; }
@@ -216,12 +208,22 @@ public sealed partial class GroupViewModel : TreeRowViewModel
 
     public override string PathTail => string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasItems))]
-    private int _itemCount;
+    public ShelfSummary Summary { get; private set; }
 
-    [ObservableProperty]
-    private int _fileCount;
+    public void UpdateSummary(ShelfSummary summary)
+    {
+        var previous = Summary;
+        Summary = summary;
+        if (previous.ItemCount == ItemCount && previous.FileCount == FileCount) return;
+        OnPropertyChanged(nameof(ItemCount));
+        OnPropertyChanged(nameof(FileCount));
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(FileCountText));
+    }
+
+    public int ItemCount => Summary.ItemCount;
+    public int FileCount => Summary.FileCount;
 
     /// <summary>选中态（抽屉标签被拉出来的那一个）。</summary>
     [ObservableProperty]

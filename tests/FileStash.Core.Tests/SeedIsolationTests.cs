@@ -37,12 +37,16 @@ public sealed class SeedIsolationTests
         Assert.Equal("sentinel", (await groups.GetAllAsync(TestContext.Current.CancellationToken)).Single().Id);
     }
 
-    [Fact]
-    public async Task ValidSeedMustRepeatAndRejectForeignContentOrIncompleteFixture()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ValidSeedMustRepeatAndRejectForeignContentOrIncompleteFixture(bool equivalentHomePath)
     {
         using var temp = new TempWorkspace();
         var workspace = temp.Root;
-        var home = Path.Combine(workspace, ".stashbay-fixture");
+        var home = equivalentHomePath
+            ? Path.Combine(workspace, ".", ".stashbay-fixture")
+            : Path.Combine(workspace, ".stashbay-fixture");
         var paths = new AppPaths(home, home);
         paths.EnsureDirectories();
         foreach (var relative in new[]

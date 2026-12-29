@@ -30,6 +30,12 @@ public interface IStashGroupRepository
 /// <summary>暂存项仓储：管理顶层暂存文件/文件夹元数据。</summary>
 public interface IStashItemRepository
 {
+    Task<IReadOnlyList<(StashGroup Group, ShelfSummary Summary)>> GetSummariesAsync(CancellationToken ct);
+
+    /// <summary>A stale revision returns null. Never substitute a newer group for an operation.</summary>
+    Task<StashSnapshot?> CaptureAsync(string groupId, long? revision, CancellationToken ct,
+        IReadOnlyList<string>? itemIds = null);
+
     /// <summary>在单一事务中保存暂存项与其展开快照条目。</summary>
     Task SaveSnapshotAsync(StashItem item, IReadOnlyList<StashEntry> entries, bool create, CancellationToken ct);
 
@@ -54,8 +60,11 @@ public interface IStashItemRepository
     /// <summary>删除单个暂存项。</summary>
     Task DeleteAsync(string id, CancellationToken ct);
 
-    /// <summary>批量删除暂存项。</summary>
-    Task DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct);
+    /// <summary>批量删除暂存项并回收清空的临时组，返回是否有组被回收。</summary>
+    Task<bool> DeleteManyAsync(IReadOnlyList<string> ids, CancellationToken ct);
+
+    /// <summary>批量移动暂存项并回收清空的临时组，返回是否有组被回收。</summary>
+    Task<bool> MoveManyAsync(IReadOnlyList<string> ids, string targetGroupId, CancellationToken ct);
 }
 
 /// <summary>快照条目仓储：管理暂存项展开后的具体文件/空目录快照。</summary>
@@ -63,6 +72,9 @@ public interface IStashEntryRepository
 {
     /// <summary>获取指定暂存项包含的所有文件/目录条目。</summary>
     Task<IReadOnlyList<StashEntry>> GetByItemAsync(string itemId, CancellationToken ct);
+
+    /// <summary>按暂存项 ID 集合取条目。每项内按 RelativePath 排序，调用方保留原始暂存项顺序。</summary>
+    Task<IReadOnlyList<StashEntry>> GetByItemsAsync(IReadOnlyList<string> ids, CancellationToken ct);
 
     /// <summary>批量添加条目快照记录。</summary>
     Task AddManyAsync(IReadOnlyList<StashEntry> entries, CancellationToken ct);

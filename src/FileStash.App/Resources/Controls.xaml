@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:vm="clr-namespace:FileStash.App.ViewModels">
 
     <!--
         控件样式。视觉语言：中性石墨（无彩色相）、大圆角、发丝线分层、
@@ -124,6 +125,29 @@
     </Style>
 
     <!-- ============================ 文本 ============================ -->
+
+    <Style x:Key="StatusBadge" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.SurfaceSunken}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="8,2" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="{x:Static vm:BadgeTone.Success}">
+                <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Success}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="{x:Static vm:BadgeTone.Warning}">
+                <Setter Property="Background" Value="{DynamicResource Brush.WarningSoft}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Warning}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="{x:Static vm:BadgeTone.Danger}">
+                <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Danger}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
 
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource Font.UI}" />
@@ -943,7 +967,7 @@
     <!--
         必须自绘：默认模板的轨道与上下按钮用的是系统颜色，深色主题下是一条亮灰轨贴在暗底上
         （浅色下也一样，只是看不出来）。顺带把只有 4.67×17 的上下按钮去掉 ——
-        整条轨道都能点（翻页），滑块 10 DIP 宽、最短 24 DIP。
+        整条轨道都能点（翻页），滑块命中区域宽 12 DIP。
     -->
     <Style x:Key="ScrollBar.Page" TargetType="RepeatButton">
         <Setter Property="Focusable" Value="False" />
@@ -964,13 +988,18 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="ThumbRoot"
-                            Background="{DynamicResource Brush.BorderStrong}"
-                            CornerRadius="3"
-                            Margin="2,1,2,1" />
+                    <Grid Background="Transparent">
+                        <Border x:Name="ThumbRoot"
+                                Background="{DynamicResource Brush.ScrollThumb}"
+                                CornerRadius="3"
+                                Margin="2,1" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="ThumbRoot" Property="Background" Value="{DynamicResource Brush.TextTertiary}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="ThumbRoot" Property="Background" Value="{DynamicResource Brush.TextSecondary}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

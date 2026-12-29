@@ -1,16 +1,30 @@
 # StashBay
 
-> Eine leichtgewichtige Ablage zum Hin- und Herschieben von Dateien zwischen Fenstern: reinwerfen, rausziehen, fertig — ohne Fenster nebeneinander anordnen zu müssen.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+<em>Eine leichtgewichtige Ablage zum Hin- und Herschieben von Dateien zwischen Fenstern: reinwerfen, rausziehen, fertig — ohne Fenster nebeneinander anordnen zu müssen.</em>
 
 [⬇ Neueste Version herunterladen](https://github.com/rockbenben/stashbay/releases/latest)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+
+<details>
+<summary>Sprachen</summary>
+
 [English](../../README.md) · [简体中文](../../README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [ไทย](README.th.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+
+</details>
 
 ![StashBay kompakte Ablage: eine kleine, immer im Vordergrund sichtbare Kartenablage — ablegen und weiterverwenden](../../assets/shelf.png)
 
-Eine leichtgewichtige lokale Datei-Transitstation für Windows. Läuft vollständig offline ohne Uploads, Netzwerkzugriffe oder Benutzerkonten. Funktioniert sowohl als flüchtige Ablage für Zwischendurch als auch als vollwertige Datei-Workbench mit Git-Erkennung, Snapshot-Backups und One-Click-Rollback.
+Eine lokale Dateiablage für Windows, ohne Benutzerkonto, Telemetrie oder Cloud-Upload. Als Ziel kannst du auch eine Netzwerkfreigabe wählen. Nutze sie als temporäre Ablage oder als Workbench mit Git-Erkennung, Snapshot-Backups und Rückgängig-Funktion.
+
+---
+
+## Schnellstart
+
+1. **Programm herunterladen**: Laden Sie den Installer `StashBay-vx.y.z-setup.exe` (keine Admin-Rechte erforderlich) oder das portable ZIP `StashBay-vx.y.z-win-{x64,arm64}.zip` von [Releases](https://github.com/rockbenben/stashbay/releases/latest) herunter.
+2. **Ablage aufrufen**: Drücken Sie <kbd>Win+Alt+S</kbd>. Die Mini-Ablage öffnet sich direkt am Mauszeiger auf dem aktiven Bildschirm. Sind im Explorer bereits Dateien ausgewählt, werden sie mit diesem Kürzel direkt abgelegt.
+3. **Dateien ablegen**: Wählen Sie Dateien im Datei-Explorer aus und drücken Sie erneut <kbd>Win+Alt+S</kbd> (oder ziehen Sie sie hinein bzw. schütteln Sie die Maus) — die Dateien landen sofort in der Ablage.
+4. **Mit einem Griff herausziehen**: Ziehen Sie den Dateistapel aus der Ablage in ein Explorer-Fenster oder eine Anwendung. Wenn alle Dateien entnommen sind, blendet sich die Ablage automatisch aus.
 
 ---
 
@@ -18,30 +32,21 @@ Eine leichtgewichtige lokale Datei-Transitstation für Windows. Läuft vollstän
 
 | Bereich | Spezifikationen |
 | :--- | :--- |
-| **Betriebssystem** | Windows 10 (1809+) / Windows 11 (native x64- und ARM64-Unterstützung) |
+| **Betriebssystem** | Windows 10 ([.NET 10](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)) / Windows 11 (native x64- und ARM64-Unterstützung) |
 | **Laufzeitumgebung** | Offizielle Installer- und Portable-Versionen enthalten die Laufzeitumgebung; Slim-Builds erfordern die .NET 10 Desktop-Runtime |
 | **Dateitypen** | Beliebige Dateien und mehrstufige Ordner (vollständige relative Verzeichnisstruktur bleibt erhalten) |
 | **Eingabequellen** | Datei-Explorer-Auswahl, Zwischenablage, Maus-Schüttel-Geste |
 | **Zielorte** | Lokale Laufwerke, Netzwerkfreigaben (UNC / Netzlaufwerke), Git-Repositories |
 | **Große Dateien** | Unterstützt Einzeldateien > 2 GB sowie lange Windows-Pfade (> 260 Zeichen) |
 | **Berechtigungen** | Läuft standardmäßig mit normalen Benutzerrechten (Installation in `%LOCALAPPDATA%\Programs`); optionaler Administrator-Autostart |
-| **Speicherort** | Standardmäßig in `%LOCALAPPDATA%\StashBay\` (abwärtskompatibel zum alten `FileStash`-Verzeichnis) |
-
----
-
-## Schnellstart
-
-1. **Programm herunterladen**: Laden Sie den Installer `StashBay-vx.y.z-setup.exe` (keine Admin-Rechte erforderlich) oder das portable ZIP `StashBay-vx.y.z-win-x64.zip` von [Releases](https://github.com/rockbenben/stashbay/releases/latest) herunter.
-2. **Ablage aufrufen**: Drücken Sie <kbd>Win+Alt+S</kbd>. Die Mini-Ablage öffnet sich direkt am Mauszeiger auf dem aktiven Bildschirm.
-3. **Dateien ablegen**: Wählen Sie Dateien im Datei-Explorer aus und drücken Sie erneut <kbd>Win+Alt+S</kbd> (oder ziehen Sie sie hinein bzw. schütteln Sie die Maus) — die Dateien landen sofort in der Ablage.
-4. **Mit einem Griff herausziehen**: Ziehen Sie den Griff `[⤹ Gesamt X Elemente]` am unteren Rand, um alle Dateien in einem Zug in ein Zielverzeichnis oder eine Anwendung zu exportieren. Wenn alle Dateien entnommen sind, blendet sich die Ablage automatisch aus.
+| **Speicherort** | Standardmäßig in `%LOCALAPPDATA%\StashBay\` (abwärtskompatibel zum alten `FileStash`-Verzeichnis); Einstellungen: `%APPDATA%\StashBay\settings.json` |
 
 ---
 
 ## Hauptmerkmale
 
 ### Minimalistische Transit-Ablage (DropPoint-Erlebnis)
-* **One-Shot-Export aller Dateien**: Ziehen Sie am Zähler-Griff am unteren Rand, um die gesamte Ablage mit einer einzigen Geste in den Explorer, Chat-Programme oder Browser-Formulare zu übertragen.
+* **One-Shot-Export aller Dateien**: Ziehen Sie den Dateistapel auf der Ablage, um die gesamte Ablage mit einer einzigen Geste in den Explorer, Chat-Programme oder Browser-Formulare zu übertragen.
 * **Automatisches Schließen bei Leerstand**: Erfolgreich abgelegte Dateien werden sofort aus der Ablage entfernt; ist die Ablage leer, schließt sich das Fenster sanft.
 * **Öffnen am Mauszeiger**: Der globale Hotkey öffnet die Ablage immer auf dem Monitor, auf dem sich die Maus gerade befindet.
 * **Schütteln zum Ablegen**: Schütteln Sie den Mauszeiger beim Ziehen von Dateien kurz hin und her, um die Ablage aufzurufen und die Auswahl direkt zu sichern.
@@ -50,7 +55,7 @@ Eine leichtgewichtige lokale Datei-Transitstation für Windows. Läuft vollstän
 
 ### Git-Zweig-Änderungen sichern und sicher zurückschreiben
 * **Repository-Erkennung**: Erkennt Git-Wurzelverzeichnisse automatisch; beim Zweigwechsel warnt StashBay und ermöglicht die Wiederherstellung mit einem Klick.
-* **Sperrprüfung vor dem Schreiben**: Verwendet den Windows Restart Manager, um blockierte Dateien (z. B. in Word, Excel oder IDEs) vor dem Schreiben zu erkennen und unvollständige Überschreibungen zu verhindern.
+* **Sperr-Diagnose**: Schlägt das Schreiben fehl, weil die Zieldatei gerade verwendet wird, fragt StashBay den Windows Restart Manager, welches Programm (z. B. Word, Excel oder eine IDE) die Datei hält, und nennt es in der Fehlermeldung.
 * **Sicherheits-Snapshots**: Vor dem Überschreiben wird automatisch ein Snapshot im lokalen, inhaltsadressierten Blob-Store angelegt — jederzeit mit einem Klick rückgängig machbar.
 * **Hash-Vergleich**: Überspringt das Schreiben, wenn der Inhalt identisch ist, bewahrt den ursprünglichen Zeitstempel und verhindert unnötige Builds.
 
@@ -95,7 +100,7 @@ Eine leichtgewichtige lokale Datei-Transitstation für Windows. Läuft vollstän
 | `--apply-here <Ordner>` | Inhalt der Ablage in das angegebene Verzeichnis schreiben |
 | `--apply-original` | Am ursprünglichen relativen Pfad wiederherstellen (ideal für Git) |
 | `--show` | Hauptfenster in den Vordergrund bringen und anzeigen |
-| `--minimized` | Minimiert im System-Tray starten (für Windows-Autostart) |
+| `--minimized` | Minimiert im System-Tray starten |
 | `--quit` | Laufende StashBay-Instanz sicher beenden |
 | `--unregister-shell` | Kontextmenüs, Senden-an-Verknüpfung und Autostart-Einträge entfernen |
 

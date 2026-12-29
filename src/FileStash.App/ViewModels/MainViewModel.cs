@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FileStash.App.Controls;
@@ -24,7 +23,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ShelfLifetimeService? _lifetime;
     private readonly IStashGroupRepository _groups;
     private readonly IStashItemRepository _items;
-    private readonly IStashEntryRepository _entries;
     private readonly IApplyPlanner _planner;
     private readonly IApplyExecutor _executor;
     private readonly IBlobStore _blobStore;
@@ -36,7 +34,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AppPaths _paths;
     private readonly PathMapper _mapper = new();
 
-    /// <summary>当前正在跑的长任务（加入暂存），用来中止。</summary>
+    /// <summary>当前正在跑的可中止长任务（加入暂存 / 写回），用来中止。</summary>
     private CancellationTokenSource? _currentOperation;
     private readonly SemaphoreSlim _addLock = new(1, 1);
 
@@ -44,7 +42,6 @@ public sealed partial class MainViewModel : ObservableObject
         IStashService stash,
         IStashGroupRepository groups,
         IStashItemRepository items,
-        IStashEntryRepository entries,
         IApplyPlanner planner,
         IApplyExecutor executor,
         IBlobStore blobStore,
@@ -60,7 +57,6 @@ public sealed partial class MainViewModel : ObservableObject
         _lifetime = lifetime;
         _groups = groups;
         _items = items;
-        _entries = entries;
         _planner = planner;
         _executor = executor;
         _blobStore = blobStore;
@@ -73,22 +69,13 @@ public sealed partial class MainViewModel : ObservableObject
 
         _workbenchViewMode = settings.Current.WorkbenchViewMode;
         _compactIconView = settings.Current.CompactIconView;
-
-        // 条目在任何入口下都可能整批改写（加入 / 移出 / 清空 / 刷新），
-        // 分节投影跟着集合自己走，不靠每个调用点记得重建
-        Items.CollectionChanged += (_, _) =>
-        {
-            if (!_loadingItems)
-            {
-                RebuildWorkbenchRows();
-            }
-        };
-        RebuildWorkbenchRows();
+        // The workbench conflict policy starts from the saved default; this setting was write-only before.
+        _conflictPolicy = settings.Current.DefaultConflictPolicy;
     }
 
     public ObservableCollection<GroupViewModel> Groups { get; } = [];
 
-    public ObservableCollection<ItemViewModel> Items { get; } = [];
+    public IReadOnlyList<ItemViewModel> Items { get; private set; } = [];
 
     /// <summary>
     /// 工作台档位。切换即刻写回设置：这是工具栏上的偏好，不该等用户去点"保存"。
@@ -141,7 +128,6 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool _compactIconView;
-    private bool _loadingItems;
 
     /// <summary>
     /// 树视图真正渲染的行：树与列表档就是 <see cref="Items"/> 本身，
@@ -297,6 +283,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BusyText))]
     [NotifyPropertyChangedFor(nameof(HasProgress))]
+    [NotifyPropertyChangedFor(nameof(CanAbort))]
     [NotifyCanExecuteChangedFor(nameof(ClearAllBoxesCommand))]
     private bool _isBusy;
 
@@ -332,6 +319,12 @@ public sealed partial class MainViewModel : ObservableObject
         ProgressTotal = 0;
     }
 
+    /// <summary>
+    /// 「中止」只在确实有可取消的长任务时出现：刷新快照、准备拖出这类短暂忙碌
+    /// 没有挂 CTS，给一颗按了没反应的按钮比不给更糟。
+    /// </summary>
+    public bool CanAbort => IsBusy && _currentOperation is not null;
+
     // ---- 目标面板 ----
 
     [ObservableProperty]
@@ -353,39 +346,52 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(DestinationPreview))]
     private int _stripLeadingSegments;
 
+    // The preview is cached state: NotifyPropertyChangedFor alone only re-reads the stale value.
+    partial void OnTargetModeChanged(TargetMode value)
+    {
+        // 切到"指定路径"/"其他根目录"时预填上次用过的目录。启动仍默认"原位置"，
+        // 这里只在用户主动切目标时生效，不改变默认写回行为。
+        if (value != TargetMode.OriginalLocation && string.IsNullOrWhiteSpace(TargetPath))
+        {
+            var last = _settings.Current.LastTargetDirectory;
+
+            if (!string.IsNullOrWhiteSpace(last))
+            {
+                TargetPath = last;
+            }
+        }
+
+        UpdateDestinationPreview();
+    }
+    partial void OnTargetPathChanged(string value) => UpdateDestinationPreview();
+    partial void OnStructureChanged(StructureMode value) => UpdateDestinationPreview();
+    partial void OnStripLeadingSegmentsChanged(int value) => UpdateDestinationPreview();
+
     [ObservableProperty]
     private bool _autoGitAdd;
 
     /// <summary>顶栏上的一句摘要。</summary>
-    public string StatusSummary
-    {
-        get
-        {
-            var itemCount = Items.Count;
-            var fileCount = Items.Sum(item => item.Children.Count);
-            var size = Items.Sum(item => item.Item.TotalSize);
+    private static readonly ShelfSummary EmptyShelf = new();
+    private ShelfSummary Shelf => SelectedGroup?.Summary ?? EmptyShelf;
+    public int FloatingCount => Shelf.ItemCount + Shelf.EntryCount;
+    public IReadOnlyDictionary<string, int> RepositoryCounts => Shelf.Repositories;
 
-            return itemCount == 0
-                ? Strings.StatusEmpty
-                : Strings.Format(Strings.StatusSummary, itemCount, fileCount, ItemViewModel.FormatSize(size));
-        }
-    }
+    public string StatusSummary => HasNoItems ? Strings.StatusEmpty :
+        Strings.Format(Strings.StatusSummary, Shelf.ItemCount, Shelf.EntryCount, ItemViewModel.FormatSize(Shelf.TotalBytes));
 
-    public string? ShelfFileName => Items is [{ IsFolder: false } file] ? file.DisplayName : null;
+    public string? ShelfFileName => Shelf.SingleFileName;
 
     public string ShelfSummary
     {
         get
         {
-            var size = ItemViewModel.FormatSize(Items.Sum(item => item.Item.TotalSize));
-            return ShelfFileName is not null ? size : Strings.Format(Strings.ShelfSummaryFormat, Items.Count, size);
+            var size = ItemViewModel.FormatSize(Shelf.TotalBytes);
+            return ShelfFileName is not null ? size : Strings.Format(Strings.ShelfSummaryFormat, Shelf.ItemCount, size);
         }
     }
 
-    public string DragAllBadgeText => Items.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
-
-    /// <summary>台面是不是空的（空台面要给个邀请，别留一片白）。</summary>
-    public bool HasNoItems => Items.Count == 0;
+    public string DragAllBadgeText => Shelf.ItemCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+    public bool HasNoItems => Shelf.ItemCount == 0;
 
     /// <summary>底部目标槽上"将写入"的落点。</summary>
     public string DestinationPreview
@@ -400,12 +406,23 @@ public sealed partial class MainViewModel : ObservableObject
 
             _destinationPreview = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(DestinationFileName));
+            OnPropertyChanged(nameof(DestinationDirectory));
             OnPropertyChanged(nameof(HasDestination));
         }
     }
 
+    public string DestinationFileName => Path.GetFileName(DestinationPreview);
+    public string DestinationDirectory => Path.GetDirectoryName(DestinationPreview) ?? string.Empty;
+
     /// <summary>算得出落点没有（没有内容时给个说明，别留一根空线）。</summary>
     public bool HasDestination => !string.IsNullOrEmpty(_destinationPreview);
+
+    /// <summary>
+    /// 算不出落点时该说的那句话：台面空是「还没有可写入的内容」，
+    /// 有内容却选不到落点是「请先选择目标文件夹」—— 后者照旧写「没有内容」会让人以为暂存项丢了。
+    /// </summary>
+    public string DestinationHint => CanWrite ? Strings.TargetFolderHint : Strings.NothingToWrite;
 
     private string _destinationPreview = string.Empty;
 
@@ -471,12 +488,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// 台面上有没有东西。以前「写回」「预览」在任何时候都可点，
     /// 空箱点下去只在一行看不见的位置给一句反馈。
     /// </summary>
-    public bool CanWrite => Items.Count > 0;
+    public bool CanWrite => !HasNoItems;
 
     private void RaiseWriteCommands()
     {
         ApplyCommand.NotifyCanExecuteChanged();
         PreviewCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(DestinationHint));
     }
 
     /// <summary>冲突策略。</summary>
@@ -498,6 +516,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (path is not null)
         {
             TargetPath = path;
+            RememberTargetPath();
         }
     }
 
@@ -506,37 +525,23 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>切换组就换一份暂存项。</summary>
     partial void OnSelectedGroupChanged(GroupViewModel? value)
     {
-        if (_suppressSelectionLoad) return;
+        if (IsRebuildingGroups) return;
         SyncGroupSelection();
-        if (!string.IsNullOrEmpty(SearchQuery))
-        {
-            SearchQuery = string.Empty;
-        }
+        SearchQuery = string.Empty;
+        RememberSelectedGroup();
+        _ = value is null ? LoadItemsAsync(null) : LoadGroupsAsync(value.Id);
+    }
 
-        if (!IsRebuildingGroups) RememberSelectedGroup();
-
-        if (value is null)
-        {
-            _itemLoadVersion++;
-            CancelSourceStatus();
-            Items.Clear();
-            OnPropertyChanged(nameof(StatusSummary));
-            OnPropertyChanged(nameof(DragAllBadgeText));
-            OnPropertyChanged(nameof(ShelfFileName));
-            OnPropertyChanged(nameof(ShelfSummary));
-            OnPropertyChanged(nameof(HasNoItems));
-            OnPropertyChanged(nameof(HasSearchNoMatches));
-            UpdateDestinationPreview();
-            return;
-        }
-
-        _ = LoadItemsAsync(value);
+    partial void OnIsCompactChanged(bool value)
+    {
+        // Collapsing an unchanged workbench must not destroy its selection or expanded nodes.
+        if (value) _itemLoadVersion++;
+        else if (SelectedGroup is not null) _ = LoadGroupsAsync(preserveUnchanged: Items.Count != 0);
     }
 
     /// <summary>启动时加载组与暂存项。</summary>
     internal bool IsRebuildingGroups { get; private set; }
     private bool _isIndependentShelf;
-    private bool _suppressSelectionLoad;
     private int _groupLoadVersion;
     private int _itemLoadVersion;
     private int _sourceStatusVersion;
@@ -558,8 +563,7 @@ public sealed partial class MainViewModel : ObservableObject
         var lastGroupId = _settings.Current.LastGroupId;
         await ShelfGroupMigration.AdoptLegacyAsync(_groups);
         await _stash.CreateGroupAsync(Strings.DefaultGroupName, StashGroupKind.Default);
-        await LoadGroupsAsync(loadSelection: false, preferredGroupId: lastGroupId);
-        await LoadItemsAsync(SelectedGroup);
+        await LoadGroupsAsync(lastGroupId);
     }
 
     private void RememberSelectedGroup()
@@ -576,6 +580,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>记住这次写回的目标目录，下次切到指定路径 / 其他根目录时预填。</summary>
+    private void RememberTargetPath()
+    {
+        if (App.InSmoke || TargetMode == TargetMode.OriginalLocation) return;
+
+        var path = TargetPath.Trim();
+        if (path.Length == 0 || string.Equals(_settings.Current.LastTargetDirectory, path, StringComparison.OrdinalIgnoreCase)) return;
+
+        var updated = _settings.Current.Clone();
+        updated.LastTargetDirectory = path;
+        try { _settings.Save(updated); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Unable to save the last write-back target directory");
+        }
+    }
+
     [RelayCommand]
     private async Task NewGroupAsync()
     {
@@ -587,9 +608,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var group = await _stash.CreateGroupAsync(name);
-        await LoadGroupsAsync();
-
-        SelectedGroup = Groups.FirstOrDefault(candidate => candidate.Id == group.Id);
+        await LoadGroupsAsync(group.Id);
     }
 
     [RelayCommand]
@@ -609,8 +628,6 @@ public sealed partial class MainViewModel : ObservableObject
 
         await _stash.RenameGroupAsync(SelectedGroup.Id, name);
         await LoadGroupsAsync();
-
-        SelectedGroup = Groups.FirstOrDefault(candidate => candidate.Id == SelectedGroup?.Id);
     }
 
     private bool CanDeleteGroup() => SelectedGroup is { Group.Kind: not StashGroupKind.Default };
@@ -629,8 +646,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         await _stash.DeleteGroupAsync(group.Id);
-        await LoadGroupsAsync(loadSelection: false);
-        await LoadItemsAsync(SelectedGroup);
+        await LoadGroupsAsync();
     }
 
     private bool CanClearAllBoxes() => !IsBusy;
@@ -655,8 +671,7 @@ public sealed partial class MainViewModel : ObservableObject
             // SQLite's async API can execute synchronously. Cascading deletes must
             // not block painting/input on the dispatcher, especially for large boxes.
             await Task.Run(_stash.ClearAllGroupsAsync);
-            await LoadGroupsAsync(loadSelection: false);
-            await LoadItemsAsync(SelectedGroup);
+            await LoadGroupsAsync();
             _dialogs.ShowInfo(Strings.ClearAllBoxesTitle, Strings.ClearAllBoxesDone);
         }
         finally
@@ -669,26 +684,13 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ClearCurrentBoxAsync()
     {
-        if (SelectedGroup is null || Items.Count == 0)
-        {
-            return;
-        }
-
+        if (SelectedGroup is null || HasNoItems) return;
         var clearedGroupName = SelectedGroup.DisplayName;
-        if (!_dialogs.Confirm(Strings.ClearBoxButton, Strings.Format(Strings.ClearBoxConfirm, clearedGroupName)))
-        {
+        var snapshot = await CaptureSelectionAsync();
+        if (snapshot is null || !_dialogs.Confirm(Strings.ClearBoxButton, Strings.Format(Strings.ClearBoxConfirm, clearedGroupName)))
             return;
-        }
 
-        var itemIds = Items.Select(item => item.Id).ToList();
-        await _stash.RemoveItemsAsync(itemIds);
-        await LoadGroupsAsync();
-
-        if (SelectedGroup is not null)
-        {
-            await LoadItemsAsync(SelectedGroup);
-        }
-
+        await RemoveDeliveredSnapshotsAsync(snapshot.Items);
         _dialogs.ShowInfo(Strings.ClearBoxButton, Strings.Format(Strings.ClearBoxDone, clearedGroupName));
     }
 
@@ -696,19 +698,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task ClearAllDirectAsync()
     {
-        if (SelectedGroup is null || Items.Count == 0)
-        {
-            return;
-        }
-
-        var ids = Items.Select(i => i.Id).ToList();
-        await _stash.RemoveItemsAsync(ids);
-
-        if (SelectedGroup is not null)
-        {
-            await LoadGroupsAsync();
-            await LoadItemsAsync(SelectedGroup);
-        }
+        if (HasNoItems) return;
+        if (await CaptureSelectionAsync() is { } snapshot)
+            await RemoveDeliveredSnapshotsAsync(snapshot.Items);
     }
 
     [RelayCommand]
@@ -724,16 +716,19 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedGroup is not null)
         {
             await LoadGroupsAsync();
-            await LoadItemsAsync(SelectedGroup);
         }
     }
 
-    public async Task RemoveExportedItemsAsync(IReadOnlyList<string> itemIds)
+    public async Task RemoveDeliveredSnapshotsAsync(IReadOnlyList<StashItem> snapshots)
     {
-        if (itemIds.Count == 0) return;
-        await _stash.RemoveItemsAsync(itemIds.ToArray());
-        await LoadGroupsAsync(loadSelection: false);
-        await LoadItemsAsync(SelectedGroup);
+        if (snapshots.Count == 0) return;
+        await _addLock.WaitAsync();
+        try
+        {
+            await _stash.RemoveDeliveredSnapshotsAsync(snapshots);
+            await LoadGroupsAsync();
+        }
+        finally { _addLock.Release(); }
     }
 
     [RelayCommand]
@@ -765,7 +760,7 @@ public sealed partial class MainViewModel : ObservableObject
         StatusText = Strings.Format(Strings.StatusAdding, 0, paths.Count);
 
         // 几 GB 的文件要加好一会儿，得给用户一个中止的办法
-        _currentOperation = new CancellationTokenSource();
+        var cancellation = BeginOperation();
 
         try
         {
@@ -778,24 +773,21 @@ public sealed partial class MainViewModel : ObservableObject
                 ReportProgress(info);
             });
 
-            var result = await _stash.AddAsync(groupId, paths, progress, _currentOperation.Token);
+            var result = await _stash.AddAsync(groupId, paths, progress, cancellation);
 
             await LoadGroupsAsync();
-            await LoadItemsAsync(SelectedGroup);
 
             ReportAddResult(result);
         }
         catch (OperationCanceledException)
         {
-            await LoadGroupsAsync(loadSelection: false);
-            await LoadItemsAsync(SelectedGroup);
+            await LoadGroupsAsync();
             StatusText = Strings.StatusAddAborted;
         }
         finally
         {
             var cancelled = _currentOperation?.IsCancellationRequested == true;
-            _currentOperation?.Dispose();
-            _currentOperation = null;
+            EndOperation();
             IsBusy = false;
             ClearProgress();
             StatusText = cancelled ? Strings.StatusAddAborted : Strings.StatusReady;
@@ -803,12 +795,31 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>中止当前正在跑的加入（几 GB 的文件要加好一会儿）。</summary>
+    /// <summary>中止当前正在跑的长任务（加入暂存 / 写回）。</summary>
     [RelayCommand]
     private void CancelCurrentOperation()
     {
-        _currentOperation?.Cancel();
+        var operation = _currentOperation;
+        if (operation is null) return;
+        // Publish the pending state before cancellation can resume and finish the task.
         StatusText = Strings.StatusAborting;
+        operation.Cancel();
+    }
+
+    /// <summary>挂上一个可中止的长任务，并把它的令牌交给调用方。</summary>
+    private CancellationToken BeginOperation()
+    {
+        _currentOperation = new CancellationTokenSource();
+        OnPropertyChanged(nameof(CanAbort));
+        return _currentOperation.Token;
+    }
+
+    /// <summary>长任务结束：释放令牌并收起中止入口。</summary>
+    private void EndOperation()
+    {
+        _currentOperation?.Dispose();
+        _currentOperation = null;
+        OnPropertyChanged(nameof(CanAbort));
     }
 
     private void ReportAddResult(AddResult result)
@@ -859,11 +870,6 @@ public sealed partial class MainViewModel : ObservableObject
         {
             await LoadGroupsAsync();
 
-            if (SelectedGroup is not null)
-            {
-                await LoadItemsAsync(SelectedGroup);
-            }
-
             StatusText = Strings.StatusReady;
         }
         finally
@@ -889,7 +895,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (SelectedGroup is not null)
             {
-                await LoadItemsAsync(SelectedGroup);
+                await LoadGroupsAsync();
             }
 
             StatusText = Strings.StatusSnapshotRefreshed;
@@ -921,7 +927,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (SelectedGroup is not null)
             {
-                await LoadItemsAsync(SelectedGroup);
+                await LoadGroupsAsync();
             }
 
             StatusText = Strings.StatusRootUpdated;
@@ -950,7 +956,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedGroup is not null)
         {
             await LoadGroupsAsync();
-            await LoadItemsAsync(SelectedGroup);
         }
     }
 
@@ -983,11 +988,6 @@ public sealed partial class MainViewModel : ObservableObject
         await _stash.MoveItemsAsync([SelectedItem.Id], target);
 
         await LoadGroupsAsync();
-
-        if (SelectedGroup is not null)
-        {
-            await LoadItemsAsync(SelectedGroup);
-        }
     }
 
     [RelayCommand]
@@ -1053,27 +1053,22 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---- 拖出与剪贴板（M4） ----
 
-    /// <summary>把选中的暂存项物化成真实文件（拖出前要先准备好，DoDragDrop 会阻塞 UI）。</summary>
-    /// <summary>把当前暂存箱中的所有项全部物化出来供整体拖出。</summary>
-    public async Task<IReadOnlyList<string>> MaterializeAllForDragAsync()
-    {
-        var allItems = Items.Select(i => i.Item).ToList();
-        return await MaterializeForDragAsync(allItems);
-    }
+    public async Task<IReadOnlyList<string>> MaterializeForDragAsync(IReadOnlyList<StashItem> items) =>
+        (await PrepareDragAsync(items)).Paths;
 
-    public async Task<IReadOnlyList<string>> MaterializeForDragAsync(IReadOnlyList<StashItem> items)
+    internal async Task<(IReadOnlyList<StashItem> Items, IReadOnlyList<string> Paths)> PrepareDragAsync(
+        IReadOnlyList<StashItem>? requested = null)
     {
-        if (items.Count == 0)
-        {
-            return [];
-        }
+        if (requested is { Count: 0 }) return ([], []);
+        var snapshot = await CaptureSelectionAsync(requested);
+        if (snapshot is null || snapshot.Items.Count == 0) return ([], []);
 
         IsBusy = true;
         StatusText = Strings.StatusPreparingExport;
 
         try
         {
-            return await _dragExport.MaterializeAsync(items, CancellationToken.None);
+            return (snapshot.Items, await _dragExport.MaterializeAsync(snapshot, CancellationToken.None));
         }
         finally
         {
@@ -1136,61 +1131,8 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task ApplyOriginalAsync(ItemViewModel? singleItem = null)
     {
-        var consume = IsCompact;
         TargetMode = TargetMode.OriginalLocation;
-        var targets = singleItem is not null
-            ? [singleItem.Item]
-            : (IReadOnlyList<StashItem>)Items.Select(i => i.Item).ToList();
-
-        if (targets.Count == 0)
-        {
-            _dialogs.ShowInfo(Strings.NothingToWriteTitle, Strings.NothingToWriteHint);
-            return;
-        }
-
-        var plan = await _planner.BuildPlanAsync(
-            targets, BuildTargetSpec(), ConflictPolicy, CancellationToken.None,
-            _settings.Current.SkipIdentical);
-
-        var needsPreview = ConflictPolicy == ConflictPolicy.Ask
-            || plan.Entries.Any(entry => entry.State == PlannedState.Overwrite);
-
-        if (needsPreview)
-        {
-            var dialog = new PreviewDialog(plan, _executor, _blobStore, _settings);
-            var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive);
-
-            if (owner is not null)
-            {
-                dialog.Owner = owner;
-            }
-
-            if (dialog.ShowDialog() == true && dialog.Result is not null)
-            {
-                await ShowResultAsync(dialog.Result, plan, targets, consume);
-            }
-
-            return;
-        }
-
-        IsBusy = true;
-
-        try
-        {
-            var progress = new Progress<ProgressInfo>(info =>
-            {
-                StatusText = Strings.Format(Strings.StatusWriting, info.Done, info.Total);
-                ReportProgress(info);
-            });
-
-            var operation = await _executor.ExecuteAsync(plan, progress, CancellationToken.None);
-            await ShowResultAsync(operation, plan, targets, consume);
-        }
-        finally
-        {
-            IsBusy = false;
-            ClearProgress();
-        }
+        await WriteAsync(preview: false, singleItem);
     }
 
     /// <summary>应用到指定目录（--apply-here）。</summary>
@@ -1204,19 +1146,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>切到某个组（--group）。</summary>
     public async Task<string> SelectGroupAsync(string groupName)
     {
-        await LoadGroupsAsync();
-
-        var group = Groups.FirstOrDefault(candidate =>
-            string.Equals(candidate.DisplayName, groupName, StringComparison.OrdinalIgnoreCase));
-
-        if (group is null)
-        {
-            group = new GroupViewModel(await _stash.CreateGroupAsync(groupName));
-            await LoadGroupsAsync();
-        }
-
-        SelectedGroup = Groups.FirstOrDefault(candidate => candidate.Id == group.Id);
-        await LoadItemsAsync(SelectedGroup);
+        var groups = await _groups.GetAllAsync(CancellationToken.None);
+        var group = groups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, groupName, StringComparison.OrdinalIgnoreCase))
+            ?? await _stash.CreateGroupAsync(groupName);
+        await LoadGroupsAsync(group.Id);
         return group.Id;
     }
 
@@ -1249,10 +1183,8 @@ public sealed partial class MainViewModel : ObservableObject
         var name = $"{Strings.CompactTitle} · {DateTime.Now:MM-dd HH:mm:ss}";
         var group = _lifetime is null ? await _stash.CreateGroupAsync(name, StashGroupKind.Temporary)
             : await _lifetime.CreateTemporaryAsync(this, name);
-        await LoadGroupsAsync();
-        SelectedGroup = Groups.First(candidate => candidate.Id == group.Id);
-        await LoadItemsAsync(SelectedGroup);
         IsCompact = true;
+        await LoadGroupsAsync(group.Id);
     }
 
     public event Action? NewShelfRequested;
@@ -1284,68 +1216,47 @@ public sealed partial class MainViewModel : ObservableObject
         Structure,
         StripLeadingSegments);
 
-    /// <summary>要写入的暂存项：选中项优先，没选中就整组。</summary>
-    private async Task<IReadOnlyList<StashItem>> ResolveTargetItemsAsync()
+    private async Task<StashSnapshot?> CaptureSelectionAsync(IReadOnlyList<StashItem>? requested = null)
     {
-        if (SelectedGroup is null)
+        if (SelectedGroup is not { } group) return null;
+        var ids = requested?.Select(item => item.Id).ToArray();
+        var snapshot = await _items.CaptureAsync(group.Id, group.Summary.Revision, CancellationToken.None, ids);
+        if (snapshot is not null)
         {
-            return [];
+            if (requested is null) return snapshot;
+            var current = snapshot.Items.ToDictionary(item => item.Id);
+            if (requested.All(item => current.TryGetValue(item.Id, out var row) &&
+                row.GroupId == item.GroupId && row.SnapshotAt == item.SnapshotAt && row.RootPath == item.RootPath))
+                return snapshot with { Items = requested.Select(item => current[item.Id]).ToArray() };
         }
 
-        return await _items.GetByGroupAsync(SelectedGroup.Id, CancellationToken.None);
+        await LoadGroupsAsync();
+        if (!App.InSmoke) _dialogs.ShowWarning(Strings.AppName, Strings.ShelfChanged);
+        return null;
     }
 
-    /// <summary>打开预览对话框。</summary>
     [RelayCommand(CanExecute = nameof(CanWrite))]
-    private async Task PreviewAsync()
+    private Task PreviewAsync() => WriteAsync(preview: true);
+
+    [RelayCommand(CanExecute = nameof(CanWrite))]
+    private Task ApplyAsync() => WriteAsync(preview: false);
+
+    private async Task WriteAsync(bool preview, ItemViewModel? singleItem = null)
     {
         var consume = IsCompact;
-        var items = await ResolveTargetItemsAsync();
-
+        var snapshot = await CaptureSelectionAsync(singleItem is null ? null : [singleItem.Item]);
+        if (snapshot is null) return;
+        var items = snapshot.Items;
         if (items.Count == 0)
         {
             _dialogs.ShowInfo(Strings.NothingToWriteTitle, Strings.NothingToWriteHint);
             return;
         }
 
+        RememberTargetPath();
         var plan = await _planner.BuildPlanAsync(
-            items, BuildTargetSpec(), ConflictPolicy, CancellationToken.None,
-            _settings.Current.SkipIdentical);
-
-        var dialog = new PreviewDialog(plan, _executor, _blobStore, _settings);
-        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive);
-
-        if (owner is not null)
-        {
-            dialog.Owner = owner;
-        }
-
-        if (dialog.ShowDialog() == true && dialog.Result is not null)
-        {
-            await ShowResultAsync(dialog.Result, plan, items, consume);
-        }
-    }
-
-    /// <summary>
-    /// 应用：全是新增 / 相同、且冲突策略不是"询问"时直接执行，否则先看预览。
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(CanWrite))]
-    private async Task ApplyAsync()
-    {
-        var consume = IsCompact;
-        var items = await ResolveTargetItemsAsync();
-
-        if (items.Count == 0)
-        {
-            _dialogs.ShowInfo(Strings.NothingToWriteTitle, Strings.NothingToWriteHint);
-            return;
-        }
-
-        var plan = await _planner.BuildPlanAsync(
-            items, BuildTargetSpec(), ConflictPolicy, CancellationToken.None,
-            _settings.Current.SkipIdentical);
-
-        var needsPreview = ConflictPolicy == ConflictPolicy.Ask
+            snapshot, BuildTargetSpec(), ConflictPolicy, CancellationToken.None, _settings.Current.SkipIdentical);
+        var needsPreview = preview || ConflictPolicy == ConflictPolicy.Ask
             || plan.Entries.Any(entry => entry.State == PlannedState.Overwrite);
 
         if (needsPreview)
@@ -1360,13 +1271,14 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (dialog.ShowDialog() == true && dialog.Result is not null)
             {
-                await ShowResultAsync(dialog.Result, plan, items, consume);
+                await ShowResultAsync(dialog.Result, items, consume);
             }
 
             return;
         }
 
         IsBusy = true;
+        var cancellation = BeginOperation();
 
         try
         {
@@ -1376,11 +1288,23 @@ public sealed partial class MainViewModel : ObservableObject
                 ReportProgress(info);
             });
 
-            var operation = await _executor.ExecuteAsync(plan, progress, CancellationToken.None);
-            await ShowResultAsync(operation, plan, items, consume);
+            var operation = await _executor.ExecuteAsync(plan, progress, cancellation);
+
+            if (operation.Status == OperationStatus.Cancelled)
+            {
+                StatusText = Strings.PreviewAborted;
+            }
+
+            await ShowResultAsync(operation, items, consume);
+        }
+        catch (OperationCanceledException)
+        {
+            // 和预览框里的中止同一套语义：已经写下去的文件留在原地，回执里仍可撤销。
+            StatusText = Strings.PreviewAborted;
         }
         finally
         {
+            EndOperation();
             IsBusy = false;
             ClearProgress();
         }
@@ -1418,14 +1342,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The current transit queue is drained; the owning compact window can dismiss.</summary>
     public event Action? RestoreSucceeded;
 
-    private async Task ShowResultAsync(Operation operation, ApplyPlan plan,
-        IReadOnlyList<StashItem> targets, bool consume)
+    private async Task ShowResultAsync(Operation operation, IReadOnlyList<StashItem> targets, bool consume)
     {
         var originalGroupId = targets.FirstOrDefault()?.GroupId;
         var selectedAtCompletion = SelectedGroup?.Id;
         var entries = await _operationEntries.GetByOperationAsync(operation.Id, CancellationToken.None);
         if (consume && operation.Status == OperationStatus.Succeeded)
-            await ConsumeRestoredItemsAsync(plan, targets);
+            await RemoveDeliveredSnapshotsAsync(targets.Where(item => operation.DeliveredItemIds.Contains(item.Id)).ToArray());
 
         if (!App.InSmoke && Application.Current?.Dispatcher.CheckAccess() == true)
         {
@@ -1439,90 +1362,46 @@ public sealed partial class MainViewModel : ObservableObject
             RestoreSucceeded?.Invoke();
     }
 
-    private async Task ConsumeRestoredItemsAsync(ApplyPlan plan, IReadOnlyList<StashItem> targets)
-    {
-        // A skipped conflict is still pending work. Identical files are already delivered.
-        var delivered = targets.Where(item =>
-        {
-            var planned = plan.Entries.Where(entry => entry.ItemId == item.Id).ToArray();
-            return planned.Length > 0 && planned.All(entry =>
-                entry.State is not (PlannedState.Invalid or PlannedState.TypeConflict) &&
-                (entry.Action != PlannedAction.Skip || entry.State == PlannedState.Identical));
-        }).ToDictionary(item => item.Id);
-        if (delivered.Count == 0) return;
+    public Task RefreshAfterGroupCleanupAsync() => LoadGroupsAsync(preserveUnchanged: true);
 
-        await _addLock.WaitAsync();
-        try
-        {
-            // Never consume a newer snapshot, an item moved to another shelf, or later additions.
-            var current = await _items.GetByIdsAsync(delivered.Keys.ToArray(), CancellationToken.None);
-            var ids = current.Where(item => delivered.TryGetValue(item.Id, out var captured)
-                    && item.GroupId == captured.GroupId && item.SnapshotAt == captured.SnapshotAt)
-                .Select(item => item.Id).ToArray();
-            if (ids.Length == 0) return;
-            await _stash.RemoveItemsAsync(ids);
-            await LoadGroupsAsync(loadSelection: false);
-            await LoadItemsAsync(SelectedGroup);
-        }
-        finally { _addLock.Release(); }
-    }
-
-    public async Task RefreshAfterGroupCleanupAsync()
+    private async Task LoadGroupsAsync(string? preferredGroupId = null, bool preserveUnchanged = false)
     {
-        var selectedId = SelectedGroup?.Id;
-        await LoadGroupsAsync(loadSelection: false);
-        if (SelectedGroup?.Id == selectedId && SelectedGroup is not null)
-        {
-            // Another window's cleanup only changes our sidebar. Preserve file selection,
-            // expanded rows and an in-progress drag when this shelf's snapshots are unchanged.
-            var current = await _items.GetByGroupAsync(selectedId!, CancellationToken.None);
-            if (SelectedGroup?.Id != selectedId) return;
-            var displayed = Items.ToDictionary(item => item.Id, item => item.Item.SnapshotAt);
-            if (current.Count == displayed.Count && current.All(item =>
-                displayed.TryGetValue(item.Id, out var snapshotAt) && snapshotAt == item.SnapshotAt)) return;
-        }
-        await LoadItemsAsync(SelectedGroup);
-    }
-
-    private async Task LoadGroupsAsync(bool loadSelection = true, string? preferredGroupId = null)
-    {
-        // 记住选中的那个：Groups.Clear() 会让列表框的选中项变成 null，
-        // 双向绑定随之把 SelectedGroup 也置成 null ——
-        // 不还原的话，之后按组取东西全炸（LoadItemsAsync 拿到 null 直接 NRE），
-        // 而且"加入暂存"这类操作在第一次之后就再也不生效了。
         var version = ++_groupLoadVersion;
         var selectedAtStart = SelectedGroup;
-        var selectedId = preferredGroupId ?? selectedAtStart?.Id;
-
-        var groups = await _groups.GetAllAsync(CancellationToken.None);
-
-        var loadedGroups = new List<GroupViewModel>();
-        foreach (var group in groups)
-        {
-            var viewModel = new GroupViewModel(group);
-            var items = await _items.GetByGroupAsync(group.Id, CancellationToken.None);
-            viewModel.ItemCount = items.Count;
-            viewModel.FileCount = items.Sum(item => item.FileCount);
-            loadedGroups.Add(viewModel);
-        }
-
-        // Batch removal reloads items explicitly after restoring selection.
-        // ListBox's null write-back must not trigger an intermediate reload.
+        var rows = await _items.GetSummariesAsync(CancellationToken.None);
         if (version != _groupLoadVersion) return;
-        if (!ReferenceEquals(SelectedGroup, selectedAtStart)) selectedId = SelectedGroup?.Id;
-        _suppressSelectionLoad = !loadSelection;
+
+        var previous = SelectedGroup;
+        var revision = previous?.Summary.Revision;
+        var selectedId = ReferenceEquals(previous, selectedAtStart) ? preferredGroupId ?? previous?.Id : previous?.Id;
+        // Keep the ListBox selection and its containers when only counts changed.
+        var rebuild = Groups.Count != rows.Count || rows.Where((row, i) =>
+            row.Group.Id != Groups[i].Id || row.Group.Name != Groups[i].DisplayName ||
+            row.Group.Kind != Groups[i].Group.Kind || row.Group.UpdatedAt != Groups[i].Group.UpdatedAt).Any();
         IsRebuildingGroups = true;
         try
         {
-            Groups.Clear();
-            foreach (var group in loadedGroups) Groups.Add(group);
-            SelectedGroup = Groups.FirstOrDefault(group => group.Id == selectedId) ?? Groups.FirstOrDefault(group => group.Group.Kind == StashGroupKind.Default) ?? Groups.FirstOrDefault();
-        }
-        finally { _suppressSelectionLoad = false; IsRebuildingGroups = false; }
-        OnPropertyChanged(nameof(SelectedGroup));
-        RememberSelectedGroup();
+            if (rebuild)
+            {
+                Groups.Clear();
+                foreach (var (group, summary) in rows) Groups.Add(new GroupViewModel(group, summary));
+            }
+            else
+            {
+                for (var i = 0; i < rows.Count; i++) Groups[i].UpdateSummary(rows[i].Summary);
+            }
 
+            SelectedGroup = Groups.FirstOrDefault(group => group.Id == selectedId)
+                ?? Groups.FirstOrDefault(group => group.Group.Kind == StashGroupKind.Default)
+                ?? Groups.FirstOrDefault();
+        }
+        finally { IsRebuildingGroups = false; }
+        if (rebuild || previous != SelectedGroup) OnPropertyChanged(nameof(SelectedGroup));
+        RememberSelectedGroup();
         SyncGroupSelection();
+        if (previous?.Id != SelectedGroup?.Id) SearchQuery = string.Empty;
+        else if (preserveUnchanged && revision == SelectedGroup?.Summary.Revision) return;
+        await LoadItemsAsync(SelectedGroup);
     }
 
     /// <summary>同步收纳格的选中态（抽屉标签被拉出来的那一个）。</summary>
@@ -1538,74 +1417,45 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var version = ++_itemLoadVersion;
         CancelSourceStatus();
-        // 没有组可看：把台面清空，别拿上一次的内容接着显示
-        if (group is null)
+        StashSnapshot? snapshot = null;
+        if (!IsCompact && group is not null)
         {
-            Items.Clear();
-            OnPropertyChanged(nameof(HasNoItems));
-            RaiseWriteCommands();
-            return;
-        }
-
-        try
-        {
-            var items = await _items.GetByGroupAsync(group.Id, CancellationToken.None);
-
-            var loadedItems = new List<ItemViewModel>();
-            foreach (var item in items)
-            {
-                var viewModel = new ItemViewModel(item);
-                var entries = await _entries.GetByItemAsync(item.Id, CancellationToken.None);
-
-                foreach (var entry in entries)
-                {
-                    viewModel.Children.Add(new EntryViewModel(entry, item.RelativePath));
-                }
-
-                loadedItems.Add(viewModel);
-            }
-
-            if (version != _itemLoadVersion || SelectedGroup?.Id != group.Id) return;
-            _loadingItems = true;
             try
             {
-                Items.Clear();
-                foreach (var item in loadedItems)
-                {
-                    Items.Add(item);
-                }
+                snapshot = await _items.CaptureAsync(group.Id, null, CancellationToken.None);
             }
-            finally
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _loadingItems = false;
-                RebuildWorkbenchRows();
+                if (version == _itemLoadVersion) StatusText = Strings.Format(Strings.StatusLoadFailed, ex.Message);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        if (version != _itemLoadVersion || SelectedGroup?.Id != group?.Id) return;
+
+        if (snapshot is not null || Items.Count != 0)
         {
-            if (version != _itemLoadVersion) return;
-            StatusText = Strings.Format(Strings.StatusLoadFailed, ex.Message);
+            SelectedItem = null;
+            Items = snapshot is null ? [] : snapshot.Items.Select(item =>
+            {
+                var row = new ItemViewModel(item);
+                foreach (var entry in snapshot.Entries[item.Id])
+                    row.Children.Add(new EntryViewModel(entry, item.RelativePath));
+                return row;
+            }).ToArray();
+            RebuildWorkbenchRows();
+            UpdateDestinationPreview();
         }
 
         OnPropertyChanged(nameof(StatusSummary));
         OnPropertyChanged(nameof(DragAllBadgeText));
         OnPropertyChanged(nameof(ShelfFileName));
         OnPropertyChanged(nameof(ShelfSummary));
+        OnPropertyChanged(nameof(FloatingCount));
         OnPropertyChanged(nameof(HasNoItems));
         OnPropertyChanged(nameof(HasSearchNoMatches));
         RaiseWriteCommands();
-        UpdateDestinationPreview();
-
-        var repositories = Items
-            .Select(item => item.Item.GitRepoRoot)
-            .Where(root => !string.IsNullOrEmpty(root))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Cast<string>()
-            .ToList();
-
-        RepositoriesChanged?.Invoke(repositories);
-
-        _ = RefreshSourceStatusAsync(group);
+        RepositoriesChanged?.Invoke(RepositoryCounts.Keys.ToArray());
+        if (snapshot is not null && group is not null)
+            _ = RefreshSourceStatusAsync(group, snapshot);
     }
 
     /// <summary>
@@ -1625,9 +1475,19 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var target = new TargetSpec(TargetMode, TargetPath, Structure, StripLeadingSegments);
-            var context = new PathMapper.MappingContext { SingleFile = false };
 
-            DestinationPreview = _mapper.Map(first.Item, entry.Entry, target, context);
+            // Before a target root is chosen there is no destination to advertise.
+            if (target.Mode != TargetMode.OriginalLocation
+                && string.IsNullOrWhiteSpace(PathMapper.ExpandTargetPath(target.TargetPath)))
+            {
+                DestinationPreview = string.Empty;
+            }
+            else
+            {
+                var context = new PathMapper.MappingContext { SingleFile = false };
+
+                DestinationPreview = _mapper.Map(first.Item, entry.Entry, target, context);
+            }
         }
         catch (ArgumentException)
         {
@@ -1655,7 +1515,7 @@ public sealed partial class MainViewModel : ObservableObject
         _sourceStatusCancellation?.Cancel();
     }
 
-    private async Task RefreshSourceStatusAsync(GroupViewModel group)
+    private async Task RefreshSourceStatusAsync(GroupViewModel group, StashSnapshot snapshot)
     {
         CancelSourceStatus();
         var version = _sourceStatusVersion;
@@ -1663,18 +1523,13 @@ public sealed partial class MainViewModel : ObservableObject
         _sourceStatusCancellation = cancellation;
         try
         {
-            var statuses = await _stash.CheckSourceStatusAsync(group.Id, cancellation.Token);
+            var statuses = await _stash.CheckSourceStatusAsync(snapshot, cancellation.Token);
             if (version != _sourceStatusVersion || SelectedGroup?.Id != group.Id) return;
 
+            var byId = Items.ToDictionary(item => item.Id);
             foreach (var status in statuses)
             {
-                var item = Items.FirstOrDefault(candidate => candidate.Id == status.ItemId);
-
-                if (item is null)
-                {
-                    continue;
-                }
-
+                if (!byId.TryGetValue(status.ItemId, out var item)) continue;
                 item.StatusText = status.State switch
                 {
                     ItemSourceState.Unchanged => Strings.SourceUnchanged,
@@ -1683,8 +1538,6 @@ public sealed partial class MainViewModel : ObservableObject
                     _ => string.Empty,
                 };
 
-                item.StatusBrush = FindBrush(status.State);
-                item.StatusBadgeBrush = FindBadgeBrush(status.State);
                 item.SourceState = status.State;
             }
         }
@@ -1698,31 +1551,5 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (ReferenceEquals(_sourceStatusCancellation, cancellation)) _sourceStatusCancellation = null;
         }
-    }
-
-    private static Brush? FindBrush(ItemSourceState state)
-    {
-        var key = state switch
-        {
-            ItemSourceState.Unchanged => "Brush.TextSecondary",
-            ItemSourceState.Modified => "Brush.Warning",
-            ItemSourceState.Missing => "Brush.Danger",
-            _ => "Brush.TextSecondary",
-        };
-
-        return Application.Current?.TryFindResource(key) as Brush;
-    }
-
-    private static Brush? FindBadgeBrush(ItemSourceState state)
-    {
-        var key = state switch
-        {
-            ItemSourceState.Unchanged => "Brush.SurfaceSunken",
-            ItemSourceState.Modified => "Brush.WarningSoft",
-            ItemSourceState.Missing => "Brush.DangerSoft",
-            _ => "Brush.SurfaceSunken",
-        };
-
-        return Application.Current?.TryFindResource(key) as Brush;
     }
 }

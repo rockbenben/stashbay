@@ -34,6 +34,20 @@ public static class Migrations
             ALTER TABLE StashGroup ADD COLUMN Kind INTEGER NOT NULL DEFAULT 0;
             CREATE UNIQUE INDEX UX_StashGroup_Default ON StashGroup(Kind) WHERE Kind = 2;
             """),
+        new Migration(7, """
+            ALTER TABLE StashGroup ADD COLUMN Revision INTEGER NOT NULL DEFAULT 0;
+            CREATE TRIGGER ShelfInsert AFTER INSERT ON StashItem BEGIN
+              UPDATE StashGroup SET Revision = Revision + 1 WHERE Id = NEW.GroupId;
+            END;
+            CREATE TRIGGER ShelfDelete AFTER DELETE ON StashItem BEGIN
+              UPDATE StashGroup SET Revision = Revision + 1 WHERE Id = OLD.GroupId;
+            END;
+            CREATE TRIGGER ShelfUpdate AFTER UPDATE ON StashItem BEGIN
+              UPDATE StashGroup SET Revision = Revision + 1 WHERE Id IN (OLD.GroupId, NEW.GroupId);
+            END;
+            CREATE INDEX IX_ShelfTotals ON StashItem(GroupId, FileCount, TotalSize, Kind, Id, DisplayName);
+            CREATE INDEX IX_ShelfGit ON StashItem(GroupId, GitRepoRoot, AddedAt) WHERE GitRepoRoot IS NOT NULL;
+            """),
     ];
 
     /// <summary>

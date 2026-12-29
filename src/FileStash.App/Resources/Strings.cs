@@ -235,6 +235,7 @@ public static class Strings
     public static string SettingsShortcuts => Get(nameof(SettingsShortcuts));
     public static string SettingsTitle => Get(nameof(SettingsTitle));
     public static string ShelfApply => Get(nameof(ShelfApply));
+    public static string ShelfChanged => Get(nameof(ShelfChanged));
     public static string ShelfCleanupHint => Get(nameof(ShelfCleanupHint));
     public static string ShelfClearAll => Get(nameof(ShelfClearAll));
     public static string ShelfDragPrompt => Get(nameof(ShelfDragPrompt));
@@ -306,6 +307,7 @@ public static class Strings
     public static string SummonAtCursorLabel => Get(nameof(SummonAtCursorLabel));
     public static string SummonAtCursorTooltip => Get(nameof(SummonAtCursorTooltip));
     public static string TargetAnotherRoot => Get(nameof(TargetAnotherRoot));
+    public static string TargetFolderHint => Get(nameof(TargetFolderHint));
     public static string TargetFolderMissing => Get(nameof(TargetFolderMissing));
     public static string TargetOriginal => Get(nameof(TargetOriginal));
     public static string TargetSpecifiedPath => Get(nameof(TargetSpecifiedPath));

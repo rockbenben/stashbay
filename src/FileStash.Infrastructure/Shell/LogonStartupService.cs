@@ -110,7 +110,7 @@ public sealed class LogonStartupService : ILogonStartupService
                     _store.ReadShortcut(target.Options.AppId) is null;
                 if (correctElevated) return new StartupResult(StartupOutcome.Unchanged);
                 if (task is null && operation is StartupOperation.Plain or StartupOperation.Uninstall)
-                    return ElevatedStartup.Apply(operation, target, _store);
+                    return ElevatedStartup.Apply(operation, target, _store, allowTaskChanges: false);
                 return await _request(operation, target.Options).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
@@ -124,9 +124,9 @@ public sealed class LogonStartupService : ILogonStartupService
         try
         {
             var target = Target;
-            var task = _store.ReadTask(target.TaskName);
-            if (task is null)
-                return ElevatedStartup.Apply(StartupOperation.UninstallInstalled, target, _store);
+            if (!ElevatedStartup.ReadInstalledCopy(target, _store, out bool hasTask)) return new(StartupOutcome.Unchanged);
+            if (!hasTask)
+                return ElevatedStartup.Apply(StartupOperation.UninstallInstalled, target, _store, allowTaskChanges: false);
             return await _request(StartupOperation.UninstallInstalled, target.Options).ConfigureAwait(false);
         }
         catch (Exception ex)

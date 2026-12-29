@@ -1,16 +1,30 @@
 # StashBay
 
-> Giá trung chuyển tệp siêu nhẹ giữa các cửa sổ: kéo vào để tạm giữ, kéo ra để sử dụng — không cần phải mở hai cửa sổ song song trên màn hình.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+<em>Giá trung chuyển tệp siêu nhẹ giữa các cửa sổ: kéo vào để tạm giữ, kéo ra để sử dụng — không cần phải mở hai cửa sổ song song trên màn hình.</em>
 
 [⬇ Tải bản mới nhất](https://github.com/rockbenben/stashbay/releases/latest)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../../LICENSE) [![365 Open Source Plan #048](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23048-1f6feb)](https://github.com/rockbenben/365opensource)
+
+<details>
+<summary>Ngôn ngữ</summary>
+
 [English](../../README.md) · [简体中文](../../README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [العربية](README.ar.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [ไทย](README.th.md) · [Türkçe](README.tr.md) · **Tiếng Việt** · [Bahasa Indonesia](README.id.md)
+
+</details>
 
 ![Giá đỡ nhỏ gọn StashBay: thẻ nổi luôn trên cùng để lưu trữ và kéo thả tệp](../../assets/shelf.png)
 
-Trạm trung chuyển tệp cục bộ siêu nhẹ dành cho màn hình Windows. Hoạt động hoàn toàn ngoại tuyến, không tải lên đám mây, không yêu cầu mạng và không cần đăng ký tài khoản. Vừa là giá trung chuyển tối giản dùng xong đóng ngay, vừa là bàn làm việc quản lý tệp hoàn chỉnh với khả năng nhận diện Git, sao lưu bản chụp và hoàn tác chỉ bằng một cú nhấp chuột.
+Giá chuyển tệp cục bộ nhẹ cho Windows, không yêu cầu tài khoản, không đo lường từ xa hay tải lên đám mây. Bạn có thể chọn thư mục chia sẻ qua mạng làm đích. Dùng như giá tạm hoặc bàn làm việc có nhận diện Git, sao lưu ảnh chụp và hoàn tác.
+
+---
+
+## Bắt đầu nhanh
+
+1. **Tải phần mềm**: Tải trình cài đặt `StashBay-vx.y.z-setup.exe` (không cần quyền quản trị) hoặc bản di động `StashBay-vx.y.z-win-{x64,arm64}.zip` từ [Releases](https://github.com/rockbenben/stashbay/releases/latest).
+2. **Mở giá đỡ**: Nhấn phím tắt <kbd>Win+Alt+S</kbd>; giá đỡ mini sẽ mở ra ngay cạnh con trỏ chuột trên màn hình đang hoạt động. Nếu tệp đã được chọn trong File Explorer, phím tắt này sẽ đưa chúng thẳng lên giá đỡ.
+3. **Thêm tệp**: Chọn tệp trong File Explorer rồi nhấn lại <kbd>Win+Alt+S</kbd> (hoặc kéo tệp vào giá đỡ, hoặc lắc nhẹ chuột) — các tệp sẽ được lưu vào giá đỡ ngay lập tức.
+4. **Kéo ra tất cả một lần**: Kéo chồng tệp trên giá đỡ vào cửa sổ File Explorer hoặc ứng dụng đích. Khi hết tệp, giá đỡ sẽ tự động mờ dần và đóng lại.
 
 ---
 
@@ -18,30 +32,21 @@ Trạm trung chuyển tệp cục bộ siêu nhẹ dành cho màn hình Windows.
 
 | Khía cạnh | Thông số hỗ trợ |
 | :--- | :--- |
-| **Hệ điều hành** | Windows 10 (1809+) / Windows 11 (hỗ trợ gốc cho cả x64 và ARM64) |
+| **Hệ điều hành** | Windows 10 ([.NET 10](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)) / Windows 11 (hỗ trợ gốc cho cả x64 và ARM64) |
 | **Môi trường chạy** | Bản cài đặt và bản di động chính thức đều tích hợp sẵn môi trường; bản rút gọn yêu cầu .NET 10 Desktop Runtime |
 | **Đối tượng lưu trữ** | Tệp ở mọi định dạng và thư mục nhiều cấp (giữ nguyên hoàn toàn cấu trúc thư mục tương đối) |
 | **Phương thức nhập** | Chọn nhiều tệp trong File Explorer, danh sách tệp từ clipboard, cử chỉ lắc chuột |
 | **Mục tiêu ghi lại** | Ổ đĩa cục bộ, chia sẻ mạng (UNC / ổ đĩa ánh xạ), kho lưu trữ Git |
 | **Tệp dung lượng lớn** | Hỗ trợ các tệp đơn lớn hơn 2GB và đường dẫn dài của Windows (> 260 ký tự) |
 | **Phân quyền** | Chạy với quyền người dùng tiêu chuẩn theo mặc định (cài đặt trong `%LOCALAPPDATA%\Programs`); tùy chọn tự khởi động với quyền quản trị |
-| **Vị trí dữ liệu** | Lưu mặc định tại `%LOCALAPPDATA%\StashBay\` (tương thích hoàn toàn với thư mục `FileStash` cũ) |
-
----
-
-## Bắt đầu nhanh
-
-1. **Tải phần mềm**: Tải trình cài đặt `StashBay-vx.y.z-setup.exe` (không cần quyền quản trị) hoặc bản di động `StashBay-vx.y.z-win-x64.zip` từ [Releases](https://github.com/rockbenben/stashbay/releases/latest).
-2. **Mở giá đỡ**: Nhấn phím tắt <kbd>Win+Alt+S</kbd>; giá đỡ mini sẽ mở ra ngay cạnh con trỏ chuột trên màn hình đang hoạt động.
-3. **Thêm tệp**: Chọn tệp trong File Explorer rồi nhấn lại <kbd>Win+Alt+S</kbd> (hoặc kéo tệp vào giá đỡ, hoặc lắc nhẹ chuột) — các tệp sẽ được lưu vào giá đỡ ngay lập tức.
-4. **Kéo ra tất cả một lần**: Kéo tay cầm `[⤹ Tổng cộng X mục]` ở cạnh dưới để xuất tất cả tệp vào cửa sổ đích hoặc ứng dụng chat chỉ với một động tác. Khi hết tệp, giá đỡ sẽ tự động mờ dần và đóng lại.
+| **Vị trí dữ liệu** | Lưu mặc định tại `%LOCALAPPDATA%\StashBay\` (tương thích hoàn toàn với thư mục `FileStash` cũ); Cài đặt: `%APPDATA%\StashBay\settings.json` |
 
 ---
 
 ## Tính năng cốt lõi
 
 ### Giá trung chuyển tối giản (trải nghiệm DropPoint)
-* **Kéo ra hàng loạt trong một lần**: Kéo tay cầm đếm số lượng để chuyển toàn bộ tệp sang Explorer, phần mềm chat hoặc biểu mẫu web cùng một lúc.
+* **Kéo ra hàng loạt trong một lần**: Kéo chồng tệp trên giá đỡ để chuyển toàn bộ tệp sang Explorer, ứng dụng chat hoặc biểu mẫu web cùng một lúc.
 * **Tự động đóng khi trống**: Các tệp đã chuyển thành công sẽ được gỡ khỏi giá đỡ; khi không còn tệp nào, cửa sổ sẽ nhẹ nhàng ẩn đi.
 * **Mở ngay tại vị trí chuột**: Phím tắt toàn cục tự động nhận diện màn hình có con trỏ chuột và mở giá đỡ ngay tại đó.
 * **Lắc chuột để lưu tệp**: Khi đang kéo tệp trong Explorer, hãy lắc nhẹ chuột qua lại để mở giá đỡ và lưu tệp tại chỗ.
@@ -50,7 +55,7 @@ Trạm trung chuyển tệp cục bộ siêu nhẹ dành cho màn hình Windows.
 
 ### Lưu giữ thay đổi nhánh Git và ghi lại an toàn
 * **Nhận diện kho lưu trữ**: Ghi nhớ thư mục gốc của các tệp thuộc Git; khi chuyển nhánh, thông báo xuất hiện cho phép khôi phục về vị trí ban đầu chỉ bằng một cú nhấp.
-* **Kiểm tra khóa trước khi ghi**: Sử dụng Trình quản lý khởi động lại của Windows để phát hiện các tệp đang bị khóa (bởi Word, Excel hoặc IDE) trước khi ghi đè, tránh hỏng dữ liệu.
+* **Chẩn đoán khóa tệp**: Khi ghi thất bại vì tệp đích đang được sử dụng, StashBay hỏi Windows Restart Manager xem chương trình nào (Word, Excel, IDE, …) đang mở tệp và nêu tên trong thông báo lỗi.
 * **Bản chụp an toàn trước khi ghi đè**: Tự động sao lưu vào kho lưu trữ Blob cục bộ trước khi ghi đè bất kỳ tệp nào, cho phép hoàn tác tức thì.
 * **Bỏ qua tệp trùng khớp qua mã băm**: Bỏ qua việc ghi đè nếu nội dung tệp giống hệt nhau, giữ nguyên thời gian sửa đổi ban đầu và tránh kích hoạt build không cần thiết.
 
@@ -95,7 +100,7 @@ Trạm trung chuyển tệp cục bộ siêu nhẹ dành cho màn hình Windows.
 | `--apply-here <thư mục>` | Ghi các tệp trong giá đỡ vào thư mục được chỉ định |
 | `--apply-original` | Khôi phục tệp về đường dẫn tương đối ban đầu (rất thích hợp cho Git) |
 | `--show` | Hiển thị cửa sổ chính lên trên cùng |
-| `--minimized` | Khởi động thu nhỏ vào khay hệ thống (dùng cho tự khởi động cùng Windows) |
+| `--minimized` | Khởi động thu nhỏ vào khay hệ thống |
 | `--quit` | Thoát an toàn phiên bản đang chạy |
 | `--unregister-shell` | Gỡ bỏ menu chuột phải, phím tắt Send To và khởi động cùng hệ thống |
 

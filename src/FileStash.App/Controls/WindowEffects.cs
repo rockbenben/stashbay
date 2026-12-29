@@ -62,23 +62,25 @@ internal static class WindowEffects
     private const uint MonitorDefaultToNearest = 0x00000002;
 
     /// <summary>Native rounded corners and the compositor shadow keep the shelf lightweight.</summary>
-    public static void SetShelfChrome(Window window, bool compact)
+    public static bool SetShelfChrome(Window window, bool compact)
     {
         var chrome = WindowChrome.GetWindowChrome(window);
         if (chrome is not null)
         {
+            chrome.CaptionHeight = compact ? 36 : 44;
             chrome.GlassFrameThickness = compact ? new Thickness(1) : new Thickness(0);
-            chrome.CornerRadius = compact ? new CornerRadius(12) : new CornerRadius(0);
+            chrome.CornerRadius = new CornerRadius(0);
         }
         var hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero) return;
-        // Windows 11 rounds the native surface; older systems use WindowChrome's radius.
+        if (hwnd == IntPtr.Zero) return false;
+        // Windows 11 rounds and outlines the native surface; older systems fall back to a flush 1px border.
         var preference = compact ? 2 : 0; // DWMWCP_ROUND / DEFAULT
-        DwmSetWindowAttribute(hwnd, 33, ref preference, sizeof(int));
+        var rounded = DwmSetWindowAttribute(hwnd, 33, ref preference, sizeof(int)) == 0;
         var border = -1; // DWMWA_COLOR_DEFAULT
         if (compact && window.TryFindResource("Brush.ShelfBorder") is SolidColorBrush brush)
             border = brush.Color.R | (brush.Color.G << 8) | (brush.Color.B << 16);
-        DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));
+        var bordered = DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int)) == 0;
+        return compact && rounded && bordered;
     }
 
     /// <summary>读当前的 cloak 状态，供自检断言用（DWMWA_CLOAKED 的签名是 out 不是 ref）。</summary>

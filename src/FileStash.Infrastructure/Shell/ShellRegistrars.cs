@@ -25,7 +25,7 @@ public sealed class ContextMenuRegistrar
     /// <summary>写入菜单项。</summary>
     public void Register()
     {
-        DeleteLegacyKeys();
+        DeleteMenuKeys("FileStash", installedCopyOnly: false);
 
         WriteItem(
             $@"{_classesRoot}\*\shell\StashBay.Add",
@@ -53,22 +53,27 @@ public sealed class ContextMenuRegistrar
     }
 
     /// <summary>删除菜单项（设置里关掉开关时调用）。</summary>
-    public void Unregister()
+    public void Unregister(bool installedCopyOnly = false)
     {
-        DeleteLegacyKeys();
-
-        DeleteKey($@"{_classesRoot}\*\shell\StashBay.Add");
-        DeleteKey($@"{_classesRoot}\Directory\shell\StashBay.Add");
-        DeleteKey($@"{_classesRoot}\Directory\shell\StashBay.ApplyHere");
-        DeleteKey($@"{_classesRoot}\Directory\Background\shell\StashBay.ApplyHere");
+        DeleteMenuKeys("FileStash", installedCopyOnly);
+        DeleteMenuKeys("StashBay", installedCopyOnly);
     }
 
-    private void DeleteLegacyKeys()
+    private void DeleteMenuKeys(string name, bool installedCopyOnly)
     {
-        DeleteKey($@"{_classesRoot}\*\shell\FileStash.Add");
-        DeleteKey($@"{_classesRoot}\Directory\shell\FileStash.Add");
-        DeleteKey($@"{_classesRoot}\Directory\shell\FileStash.ApplyHere");
-        DeleteKey($@"{_classesRoot}\Directory\Background\shell\FileStash.ApplyHere");
+        foreach (var verb in new[] { $@"*\shell\{name}.Add", $@"Directory\shell\{name}.Add",
+                     $@"Directory\shell\{name}.ApplyHere", $@"Directory\Background\shell\{name}.ApplyHere" })
+        {
+            var path = $@"{_classesRoot}\{verb}";
+            if (installedCopyOnly)
+            {
+                using var command = Registry.CurrentUser.OpenSubKey(path + @"\command");
+                if (command?.GetValue(null) is string value &&
+                    value.StartsWith($"\"{_executablePath}\" ", StringComparison.OrdinalIgnoreCase))
+                    Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+            }
+            else DeleteKey(path);
+        }
     }
 
     private static void WriteItem(string keyPath, string label, string command, string iconPath)
@@ -210,4 +215,19 @@ public sealed class SendToRegistrar
     }
 
     public bool IsRegistered => File.Exists(ShortcutPath);
+
+    public void UnregisterInstalledCopy() =>
+        RemoveInstalledShortcuts(Environment.GetFolderPath(
+            Environment.SpecialFolder.SendTo, Environment.SpecialFolderOption.DoNotVerify));
+
+    internal void RemoveInstalledShortcuts(string directory)
+    {
+        var shortcuts = new StartupShortcutStore(directory);
+        foreach (var file in new[] { Strings.ShellShortcutName, Strings.ShellLegacyShortcutName, "FileStash.lnk" })
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            if (string.Equals(shortcuts.Read(name)?.Executable, _executablePath, StringComparison.OrdinalIgnoreCase))
+                shortcuts.Write(name, null);
+        }
+    }
 }

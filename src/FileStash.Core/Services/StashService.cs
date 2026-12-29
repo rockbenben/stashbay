@@ -439,32 +439,36 @@ public sealed class StashService : IStashService
 
     public async Task RemoveItemsAsync(IReadOnlyList<string> itemIds)
     {
-        var removedGroup = false;
+        bool removedGroup;
+        await using (var lease = await StorageWriteLease.AcquireAsync(_blobStore, CancellationToken.None))
+            removedGroup = await _items.DeleteManyAsync(itemIds, CancellationToken.None);
+        if (removedGroup) GroupsChanged?.Invoke();
+    }
+
+    public async Task RemoveDeliveredSnapshotsAsync(IReadOnlyList<StashItem> snapshots)
+    {
+        if (snapshots.Count == 0) return;
+        var captured = snapshots.ToDictionary(item => item.Id, item => (item.GroupId, item.SnapshotAt, item.RootPath));
+        bool removedGroup;
         await using (var lease = await StorageWriteLease.AcquireAsync(_blobStore, CancellationToken.None))
         {
-            var items = await _items.GetByIdsAsync(itemIds, CancellationToken.None);
-            await _items.DeleteManyAsync(itemIds, CancellationToken.None);
-            foreach (var id in items.Select(item => item.GroupId).Distinct())
-                removedGroup |= await _groups.DeleteEmptyTemporaryAsync(id, CancellationToken.None);
+            var current = await _items.GetByIdsAsync(captured.Keys.ToArray(), CancellationToken.None);
+            var deliveredIds = current.Where(item =>
+            {
+                var snapshot = captured[item.Id];
+                return item.GroupId == snapshot.GroupId && item.SnapshotAt == snapshot.SnapshotAt
+                    && string.Equals(item.RootPath, snapshot.RootPath, StringComparison.OrdinalIgnoreCase);
+            }).Select(item => item.Id).ToArray();
+            removedGroup = await _items.DeleteManyAsync(deliveredIds, CancellationToken.None);
         }
         if (removedGroup) GroupsChanged?.Invoke();
     }
 
     public async Task MoveItemsAsync(IReadOnlyList<string> itemIds, string targetGroupId)
     {
-        var removedGroup = false;
+        bool removedGroup;
         await using (var lease = await StorageWriteLease.AcquireAsync(_blobStore, CancellationToken.None))
-        {
-            var items = await _items.GetByIdsAsync(itemIds, CancellationToken.None);
-            var sources = items.Select(item => item.GroupId).Distinct().ToArray();
-            foreach (var item in items)
-            {
-                item.GroupId = targetGroupId;
-                await _items.UpdateAsync(item, CancellationToken.None);
-            }
-            foreach (var id in sources)
-                removedGroup |= await _groups.DeleteEmptyTemporaryAsync(id, CancellationToken.None);
-        }
+            removedGroup = await _items.MoveManyAsync(itemIds, targetGroupId, CancellationToken.None);
         if (removedGroup) GroupsChanged?.Invoke();
     }
 
@@ -492,7 +496,13 @@ public sealed class StashService : IStashService
 
     public async Task<IReadOnlyList<ItemSourceStatus>> CheckSourceStatusAsync(string groupId, CancellationToken ct)
     {
-        var items = await _items.GetByGroupAsync(groupId, ct);
+        var snapshot = await _items.CaptureAsync(groupId, null, ct);
+        return await CheckSourceStatusAsync(snapshot!, ct);
+    }
+
+    public async Task<IReadOnlyList<ItemSourceStatus>> CheckSourceStatusAsync(StashSnapshot snapshot, CancellationToken ct)
+    {
+        var (items, byItem) = snapshot;
         var results = new List<ItemSourceStatus>();
 
         foreach (var item in items)
@@ -505,7 +515,7 @@ public sealed class StashService : IStashService
                 continue;
             }
 
-            var entries = await _entries.GetByItemAsync(item.Id, ct);
+            var entries = byItem[item.Id];
             var isDirectory = Directory.Exists(item.SourcePath);
             var modified = isDirectory != (item.Kind == StashItemKind.Folder);
             if (isDirectory && !modified)

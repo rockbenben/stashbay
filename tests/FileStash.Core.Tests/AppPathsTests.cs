@@ -88,7 +88,9 @@ public sealed class AppPathsTests : IDisposable
             Environment.SetEnvironmentVariable(AppPaths.LegacyHomeVariable, fileStashDir);
 
             var paths = new AppPaths();
+            Assert.True(paths.IsHomeRedirected);
             Assert.Equal(Path.Combine(stashBayDir, "StashBay"), paths.RootDirectory);
+            Assert.False(new AppPaths(_tempDir, _tempDir).IsHomeRedirected);
         }
         finally
         {
@@ -111,6 +113,7 @@ public sealed class AppPathsTests : IDisposable
             Environment.SetEnvironmentVariable(AppPaths.LegacyHomeVariable, fileStashDir);
 
             var paths = new AppPaths();
+            Assert.True(paths.IsHomeRedirected);
             Assert.Equal(Path.Combine(fileStashDir, "StashBay"), paths.RootDirectory);
         }
         finally

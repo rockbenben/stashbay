@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>Henüz yazılacak bir şey yok</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>Önce hedef klasörü seçin.</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>Pencere kapatıldığında sistem tepsisine küçült</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>Başlangıçta sistem tepsisine küçülerek başlat</value>
+    <value>Windows ile başlangıçta sistem tepsisine küçült</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>Genel kısayol (geçici depolamaya ekle)</value>
@@ -879,7 +882,7 @@
     <value>Tüm kutuları temizle</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>Tüm kutular temizlensin mi? İçlerindeki tüm depolanan öğeler silinecek.</value>
+    <value>Tüm kutular temizlensin mi? İçlerindeki tüm depolanan öğeler silinecek. Kaynak dosyalar etkilenmez.</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>Tüm kutular temizlendi.</value>
@@ -888,7 +891,7 @@
     <value>Geçerli kutuyu temizle</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>“{0}” kutusu temizlensin mi? İçindeki tüm öğeler silinecek.</value>
+    <value>“{0}” kutusu temizlensin mi? İçindeki tüm öğeler silinecek. Kaynak dosyalar etkilenmez.</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>“{0}” kutusu temizlendi.</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub deposunu aç</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>Öğe: {0} · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>Tam sürüm bilgisini kopyala</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>Raf içeriği değişti. Kontrol edip tekrar deneyin.</value></data>
 </root>

@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>লেখার মতো কিছু এখনো নেই</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>আগে লক্ষ্য ফোল্ডার বেছে নিন।</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>উইন্ডো বন্ধ করলে ট্রেতে সংক্ষিপ্ত করুন</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>চালু হওয়ার সময় ট্রেতে সংক্ষিপ্ত করুন</value>
+    <value>Windows-এর সাথে চালু হলে ট্রেতে ছোট করুন</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>গ্লোবাল শর্টকাট (অস্থায়ী সংরক্ষণে যোগ করুন)</value>
@@ -879,7 +882,7 @@
     <value>সমস্ত বাক্স সাফ করুন</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>আপনি কি সত্যিই সমস্ত বাক্স সাফ করতে চান? সমস্ত উপাদান মুছে যাবে।</value>
+    <value>আপনি কি সত্যিই সমস্ত বাক্স সাফ করতে চান? সমস্ত উপাদান মুছে যাবে। উৎস ফাইলগুলি প্রভাবিত হবে না।</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>সমস্ত অস্থায়ী বাক্স সাফ করা হয়েছে।</value>
@@ -888,7 +891,7 @@
     <value>বর্তমান বাক্স খালি করুন</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>“{0}” বাক্সটি খালি করবেন? ভেতরের সব উপাদান মুছে যাবে।</value>
+    <value>“{0}” বাক্সটি খালি করবেন? ভেতরের সব উপাদান মুছে যাবে। উৎস ফাইলগুলি প্রভাবিত হবে না।</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>“{0}” বাক্সটি খালি করা হয়েছে।</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>GitHub রিপোজিটরি খুলুন</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0}টি আইটেম · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>সম্পূর্ণ সংস্করণ তথ্য কপি করুন</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>শেলফের বিষয়বস্তু বদলেছে। দেখে আবার চেষ্টা করুন।</value></data>
 </root>

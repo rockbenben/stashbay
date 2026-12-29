@@ -61,6 +61,77 @@ public sealed class RepositoryTests : IAsyncLifetime
     };
 
     [Fact]
+    public async Task SelectedSnapshotDoesNotLoadUnrequestedEntries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = NewGroup();
+        await _groups.AddAsync(group, ct);
+        var first = NewItem(group.Id, @"C:\first", "FIRST");
+        var second = NewItem(group.Id, @"C:\second", "SECOND");
+        foreach (var item in new[] { first, second })
+            await _items.SaveSnapshotAsync(item, [new StashEntry { ItemId = item.Id, RelativePath = item.Id }], true, ct);
+        var revision = (await _items.GetSummariesAsync(ct)).Single().Summary.Revision;
+        var snapshot = await _items.CaptureAsync(group.Id, revision, ct, [second.Id]);
+        Assert.Equal(second.Id, Assert.Single(snapshot!.Items).Id);
+        Assert.Equal(second.Id, Assert.Single(snapshot.Entries).Key);
+    }
+
+    [Fact]
+    public async Task ShelfRevisionRejectsReplacementAndMoveEvenWhenSizeAndCountMatch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = NewGroup();
+        var other = NewGroup("other");
+        await _groups.AddAsync(group, ct);
+        await _groups.AddAsync(other, ct);
+        var item = NewItem(group.Id, @"C:\test.txt", "TEST");
+        item.GitRepoRoot = @"C:\repo";
+        await _items.SaveSnapshotAsync(item, [new StashEntry { ItemId = item.Id, RelativePath = "old" }], true, ct);
+        var first = (await _items.GetSummariesAsync(ct)).Single(row => row.Group.Id == group.Id).Summary;
+        Assert.Equal(item.DisplayName, first.SingleFileName);
+        Assert.Equal(1, first.Repositories[@"C:\REPO"]);
+        var captured = await _items.CaptureAsync(group.Id, first.Revision, ct);
+        await _items.SaveSnapshotAsync(item, [new StashEntry { ItemId = item.Id, RelativePath = "new" }], false, ct);
+        Assert.Equal("old", Assert.Single(captured!.Entries[item.Id]).RelativePath);
+        Assert.Null(await _items.CaptureAsync(group.Id, first.Revision, ct));
+        var current = (await _items.GetSummariesAsync(ct)).ToDictionary(row => row.Group.Id, row => row.Summary);
+        await _items.MoveManyAsync([item.Id], other.Id, ct);
+        Assert.Null(await _items.CaptureAsync(group.Id, current[group.Id].Revision, ct));
+        Assert.Null(await _items.CaptureAsync(other.Id, current[other.Id].Revision, ct));
+    }
+
+    [Fact]
+    public async Task BatchEntries_ReturnEachRequestedSnapshotOnceInRelativePathOrder()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = NewGroup();
+        await _groups.AddAsync(group, ct);
+        var folder = NewItem(group.Id, @"C:\repo\folder", "FOLDER");
+        folder.Kind = StashItemKind.Folder;
+        var file = NewItem(group.Id, @"C:\repo\file", "FILE");
+        var other = NewItem(group.Id, @"C:\repo\other", "OTHER");
+        foreach (var item in new[] { folder, file, other })
+            await _items.AddAsync(item, ct);
+
+        await _entries.AddManyAsync([
+            new StashEntry { ItemId = folder.Id, RelativePath = "folder/z", IsDirectory = true },
+            new StashEntry { ItemId = other.Id, RelativePath = "other" },
+            new StashEntry { ItemId = file.Id, RelativePath = "file", ZoneIdentifier = [1, 2] },
+            new StashEntry { ItemId = folder.Id, RelativePath = "folder/a" },
+        ], ct);
+
+        var entries = await _entries.GetByItemsAsync([folder.Id, file.Id, folder.Id, "missing"], ct);
+        Assert.Equal(3, entries.Count);
+        Assert.Collection(entries.Where(entry => entry.ItemId == folder.Id),
+            first => Assert.Equal("folder/a", first.RelativePath),
+            last => Assert.True(last.IsDirectory));
+        Assert.Equal(new byte[] { 1, 2 }, Assert.Single(entries, entry => entry.ItemId == file.Id).ZoneIdentifier);
+        Assert.Empty(await _entries.GetByItemsAsync([], ct));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _entries.GetByItemsAsync([folder.Id], new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task MigrateAsync_ShouldBeIdempotent()
     {
         Assert.Equal(Migrations.All.Max(migration => migration.Version), await _migrator.MigrateAsync(TestContext.Current.CancellationToken));

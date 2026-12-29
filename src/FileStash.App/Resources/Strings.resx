@@ -233,6 +233,9 @@
   <data name="NothingToWrite" xml:space="preserve">
     <value>还没有可写入的内容</value>
   </data>
+  <data name="TargetFolderHint" xml:space="preserve">
+    <value>请先选择目标文件夹。</value>
+  </data>
 
   <!-- ============ 目标模式 / 结构 / 冲突策略 ============ -->
   <data name="StructureFullRelative" xml:space="preserve">
@@ -667,7 +670,7 @@
     <value>关闭窗口时最小化到托盘</value>
   </data>
   <data name="StartMinimizedLabel" xml:space="preserve">
-    <value>启动时最小化到托盘</value>
+    <value>开机自启时最小化到托盘</value>
   </data>
   <data name="HotkeyLabel" xml:space="preserve">
     <value>全局快捷键（加入暂存）</value>
@@ -879,7 +882,7 @@
     <value>清空所有暂存箱</value>
   </data>
   <data name="ClearAllBoxesConfirm" xml:space="preserve">
-    <value>确定清空所有暂存箱？所有箱内的暂存项都会被移除。</value>
+    <value>确定清空所有暂存箱？所有箱内的暂存项都会被移除。源文件不会受影响。</value>
   </data>
   <data name="ClearAllBoxesDone" xml:space="preserve">
     <value>已清空所有暂存箱。</value>
@@ -888,7 +891,7 @@
     <value>清空当前箱</value>
   </data>
   <data name="ClearBoxConfirm" xml:space="preserve">
-    <value>确定清空暂存箱“{0}”？箱内的暂存项都会被移除。</value>
+    <value>确定清空暂存箱“{0}”？箱内的暂存项都会被移除。源文件不会受影响。</value>
   </data>
   <data name="ClearBoxDone" xml:space="preserve">
     <value>已清空暂存箱“{0}”。</value>
@@ -1080,4 +1083,5 @@
   <data name="GitHubRepoTooltip" xml:space="preserve"><value>在 GitHub 上查看项目</value></data>
   <data name="ShelfSummaryFormat" xml:space="preserve"><value>{0} 项 · {1}</value></data>
   <data name="CopyBuildInfoTooltip" xml:space="preserve"><value>复制完整版本信息</value></data>
+  <data name="ShelfChanged" xml:space="preserve"><value>暂存内容已变化。请确认后重试。</value></data>
 </root>

@@ -11,33 +11,38 @@ namespace FileStash.App.Views.Dialogs;
 
 public partial class StashPickerDialog : Window
 {
-    private sealed record Entry(string Path, string Name, bool IsDirectory)
+    internal sealed record Entry(string Path, string Name, bool IsDirectory)
     {
         public ImageSource? Icon => ShellIconService.GetIcon(Path, IsDirectory);
         public override string ToString() => Name;
     }
 
     private CancellationTokenSource? _navigation;
+    private readonly Func<string?, CancellationToken, Entry[]> _readEntries;
 
     public StashPickerDialog(string? initialDirectory)
+        : this(initialDirectory, ReadEntries) { }
+
+    internal StashPickerDialog(string? initialDirectory, Func<string?, CancellationToken, Entry[]> readEntries)
     {
+        _readEntries = readEntries;
         InitializeComponent();
         WindowEffects.FitToWorkArea(this);
         WindowEffects.EnableAntiFlash(this);
-        Loaded += async (_, _) =>
-        {
-            await NavigateAsync(initialDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-            if (Entries.ItemsSource == null && IsVisible) await NavigateAsync(null);
-        };
+        Loaded += async (_, _) => await (InitialNavigation = NavigateAsync(
+            initialDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            fallbackToDrives: true));
         Closed += (_, _) => _navigation?.Cancel();
     }
+
+    internal Task? InitialNavigation { get; private set; }
 
     public string? CurrentDirectory { get; private set; }
     public IReadOnlyList<string> SelectedPaths { get; private set; } = [];
 
     // null represents the drive list. Enumerate off the dispatcher so a slow share
     // can be left or cancelled without blocking the rest of the dialog.
-    private async Task NavigateAsync(string? address)
+    internal async Task NavigateAsync(string? address, bool fallbackToDrives = false, bool focusEntries = false)
     {
         _navigation?.Cancel();
         using var request = new CancellationTokenSource();
@@ -54,7 +59,7 @@ public partial class StashPickerDialog : Window
             {
                 var file = File.Exists(path) ? path : null;
                 var folder = file == null ? path : Path.GetDirectoryName(file);
-                var entries = ReadEntries(folder, request.Token);
+                var entries = _readEntries(folder, request.Token);
                 return (folder, entries, file);
             }, request.Token);
             if (request.IsCancellationRequested) return;
@@ -77,6 +82,10 @@ public partial class StashPickerDialog : Window
             {
                 Address.Text = CurrentDirectory ?? string.Empty;
                 Hint.Text = ex.Message;
+                // Only the still-current initial request may fall back. A cancelled initial
+                // enumeration must not replace the user's subsequent address navigation.
+                if (fallbackToDrives && Entries.ItemsSource == null && IsVisible)
+                    await NavigateAsync(null);
             }
         }
         finally
@@ -87,6 +96,7 @@ public partial class StashPickerDialog : Window
                 Entries.IsEnabled = true;
                 UpButton.IsEnabled = CurrentDirectory != null;
                 UpdateAddButton();
+                if (focusEntries && IsVisible) Entries.Focus();
             }
         }
     }
@@ -122,8 +132,7 @@ public partial class StashPickerDialog : Window
                  Entries.SelectedItems.Count == 1 && Entries.SelectedItem is Entry { IsDirectory: true } directory)
         {
             e.Handled = true;
-            await NavigateAsync(directory.Path);
-            Entries.Focus();
+            await NavigateAsync(directory.Path, focusEntries: true);
         }
     }
 
@@ -131,8 +140,7 @@ public partial class StashPickerDialog : Window
     {
         if (e.Key != Key.Enter) return;
         e.Handled = true;
-        await NavigateAsync(Address.Text.Trim().Trim('"'));
-        Entries.Focus();
+        await NavigateAsync(Address.Text.Trim().Trim('"'), focusEntries: true);
     }
 
     private async void OnEntryDoubleClick(object sender, MouseButtonEventArgs e)

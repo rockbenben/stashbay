@@ -26,10 +26,10 @@ Set-StrictMode -Version Latest
 # 验收脚本要的就是"跑完看 $LASTEXITCODE"，把某一处失败变成整脚本崩掉反而看不到别的条目。
 $PSNativeCommandUseErrorActionPreference = $false
 
-# 输出统一用 UTF-8：不设的话子进程（dotnet）的输出会按本机代码页（GBK）写回来，
-# 中文乱码，而且正则匹配不到"0 个警告"这类文本
+# 应用输出按 UTF-8 读取。固定 dotnet 日志与应用界面的语言，让标题和测试摘要可匹配。
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
+$env:DOTNET_CLI_UI_LANGUAGE = 'en-US'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repositoryRoot 'src\FileStash.App\FileStash.App.csproj'
@@ -40,6 +40,9 @@ $sandboxRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("filestash-acceptanc
 New-Item -ItemType Directory -Force -Path $sandboxRoot | Out-Null
 $env:FILESTASH_HOME = $sandboxRoot
 $env:STASHBAY_HOME = $sandboxRoot
+$settingsDir = Join-Path $sandboxRoot 'StashBay'
+New-Item -ItemType Directory -Path $settingsDir | Out-Null
+'{"language":"Chinese"}' | Set-Content -LiteralPath (Join-Path $settingsDir 'settings.json') -Encoding utf8
 
 # 把应用**发布到沙箱里**再跑：
 # 一是和应用自己的 bin 目录隔开（跑着的实例会锁着 DLL，构建会失败），
@@ -160,7 +163,11 @@ function Get-Inspect {
 function Invoke-App {
     param([string[]]$Arguments = @())
 
-    return Start-Process -FilePath $exe -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    $start = [System.Diagnostics.ProcessStartInfo]::new($exe)
+    $start.UseShellExecute = $false
+    $start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    return [System.Diagnostics.Process]::Start($start)
 }
 
 function Stop-App {
@@ -203,42 +210,30 @@ Write-Host 'StashBay 验收'
 Write-Host "仓库：$repositoryRoot"
 Write-Host "隔离目录：$sandboxRoot"
 
-# 机器上已经有一个 StashBay 在跑的话，单实例机制会把本脚本的参数**转发给它**，
-# 于是"第二个实例加入后退出"之类的检查全都变成在测别人的实例 —— 结果没有意义。
-# 这里只提示并退出，不替用户关进程：杀掉用户正在用的应用不是验收脚本该做的事。
-$running = @(Get-Process StashBay -ErrorAction SilentlyContinue)
-if ($running.Count -gt 0)
-{
-    Write-Host ''
-    Write-Host "注意：机器上已有 $($running.Count) 个 StashBay 进程在跑（PID：$($running.Id -join ', ')）。"
-    Write-Host '      单实例机制会把参数转发给最先启动的那个，验收会变成在测别人的实例。'
-    Write-Host '      请先退出托盘里的 StashBay，再重跑本脚本。'
-    exit 1
-}
-
 Section 'M0 工程骨架'
 
 # 发布到沙箱（顺带验证发布产物）
 $publishOutput = & dotnet publish $project -c Release -o $appDirectory -v minimal 2>&1 | Out-String
-$publishOk = (Test-Path $exe) -and ($publishOutput -notmatch 'error CS')
+$publishOk = $LASTEXITCODE -eq 0 -and (Test-Path $exe -PathType Leaf)
 Add-Result 'dotnet publish 成功（产物在沙箱里，不与运行中的实例抢 DLL）' $publishOk
+if (-not $publishOk) { throw $publishOutput }
 
 $build = & dotnet build $repositoryRoot -c Release -v minimal 2>&1 | Out-String
-$warningCount = if ($build -match '(\d+) 个警告') { [int]$Matches[1] } else { -1 }
-$errorCount = if ($build -match '(\d+) 个错误') { [int]$Matches[1] } else { -1 }
+$warningCount = if ($build -match '(\d+) Warning\(s\)') { [int]$Matches[1] } else { -1 }
+$errorCount = if ($build -match '(\d+) Error\(s\)') { [int]$Matches[1] } else { -1 }
 Add-Result 'dotnet build 无警告、无错误' ($warningCount -eq 0 -and $errorCount -eq 0) "警告 $warningCount / 错误 $errorCount"
 
-$testOutput = & dotnet test tests/FileStash.Core.Tests -c Release -- --minimum-expected-tests 510 2>&1 | Out-String
-$testTotal = if ($testOutput -match '总计:\s*(\d+)') { [int]$Matches[1] } else { 0 }
-$testFailed = if ($testOutput -match '失败:\s*(\d+)') { [int]$Matches[1] } else { -1 }
-$mtpOk = $testOutput -notmatch 'MSB1001'
+$testOutput = & dotnet test --project tests/FileStash.Core.Tests -c Release --minimum-expected-tests 510 2>&1 | Out-String
+$testExitCode = $LASTEXITCODE
+$testTotal = if ($testOutput -match '\btotal:\s*(\d+)') { [int]$Matches[1] } else { 0 }
+$testFailed = if ($testOutput -match '\bfailed:\s*(\d+)') { [int]$Matches[1] } else { -1 }
 
 # 失败时把用例名带上：只有个数字是查不出问题的
-$failedNames = @([regex]::Matches($testOutput, '失败\s+(FileStash\.[^\s(]+)') | ForEach-Object { $_.Groups[1].Value })
+$failedNames = @([regex]::Matches($testOutput, '(?im)^\s*failed\s+(FileStash\.[^\s(]+)') | ForEach-Object { $_.Groups[1].Value })
 $testDetail = "共 $testTotal 个用例，失败 $testFailed"
 if ($failedNames.Count -gt 0) { $testDetail += "；失败用例：$($failedNames -join ', ')" }
 
-Add-Result 'dotnet test 跑通（MTP 模式，--minimum-expected-tests 1 不报错）' ($testFailed -eq 0 -and $mtpOk -and $testTotal -gt 100) $testDetail
+Add-Result 'dotnet test 跑通（MTP 模式，至少运行 510 个用例）' ($testExitCode -eq 0 -and $testFailed -eq 0 -and $testTotal -ge 510) $testDetail
 
 if (Test-Path $smokeReport) { Remove-Item $smokeReport -Force }
 & $exe --smoke | Out-Null
@@ -316,13 +311,12 @@ Section 'M5 Windows 集成'
 
 # 注册表项由单元测试覆盖（ContextMenuRegistrarTests 写在临时根 HKCU\Software\FileStashTest 下，
 # 测完删掉，不碰用户真实的 Software\Classes）。
-# 注意：MTP 模式下 `dotnet test -- --list-tests` 跑的是**零个测试**、也不打印用例名，
-# 想确认"某个测试类确实存在且通过"只能用 --filter-class。
-$registrarOutput = & dotnet test tests/FileStash.Core.Tests -c Release -- --filter-class '*ContextMenuRegistrarTests' 2>&1 | Out-String
-$registrarTotal = if ($registrarOutput -match '总计:\s*(\d+)') { [int]$Matches[1] } else { 0 }
-$registrarFailed = if ($registrarOutput -match '失败:\s*(\d+)') { [int]$Matches[1] } else { -1 }
+$registrarOutput = & dotnet test --project tests/FileStash.Core.Tests -c Release --filter-class '*ContextMenuRegistrarTests' --minimum-expected-tests 1 2>&1 | Out-String
+$registrarExitCode = $LASTEXITCODE
+$registrarTotal = if ($registrarOutput -match '\btotal:\s*(\d+)') { [int]$Matches[1] } else { 0 }
+$registrarFailed = if ($registrarOutput -match '\bfailed:\s*(\d+)') { [int]$Matches[1] } else { -1 }
 Add-Result '右键菜单注册 / 注销（有临时根下的单元测试覆盖，不写用户注册表）' `
-    ($registrarTotal -gt 0 -and $registrarFailed -eq 0) "跑了 $registrarTotal 个用例，失败 $registrarFailed"
+    ($registrarExitCode -eq 0 -and $registrarTotal -gt 0 -and $registrarFailed -eq 0) "跑了 $registrarTotal 个用例，失败 $registrarFailed"
 
 # 这里必须用 -LiteralPath：路径里的 "*" 是**键名本身**（"所有文件"这个文件类型），
 # 不是通配符。带通配符的 Test-Path 会去遍历整个 HKCU\Software\Classes —— 实测 20 秒都没跑完。
@@ -529,6 +523,13 @@ Add-Result '叫出窗口能到前面（12 次）' (($hits -ge 10) -or ($noisy -a
 
 Section '视觉树证人（--probe）'
 
+# 后面的诊断都在单独的进程中运行。先关闭交互实例，再为两种语言准备同一个取景库。
+Stop-App $app
+$probeWorkspace = Join-Path $sandboxRoot 'probe-workspace'
+$env:STASHBAY_HOME = Join-Path $probeWorkspace '.stashbay-fixture'
+$env:FILESTASH_HOME = $env:STASHBAY_HOME
+& (Join-Path $PSScriptRoot 'seed-fixture.ps1') -Workspace $probeWorkspace -Executable $exe
+
 # 截图看的是"像不像"，探针量的是"差多少 DIP / 对比度几点几 / 有没有出窗"。
 # 证人跑在应用里（ProbeRunner），验收不跑它就等于没有 —— 出窗这类问题
 # 只在最长的译文下现形，所以至少要点名跑中英之外的德语那一档。
@@ -538,7 +539,7 @@ foreach ($probeLanguage in @('chinese', 'german')) {
     New-Item -ItemType Directory -Force -Path $probeDirectory | Out-Null
 
     # 语言写在 settings.json 里：进程启动时读一次，所以每一档都要在启动前沿用它。
-    # 只改 language 这一项，别整份覆盖 —— 前面的用例已经往这份设置里写过东西。
+    # 只改 language，保留取景库的其余设置。
     $probeInspect = Get-Inspect
     if ($probeInspect -notmatch '(?m)^设置\t([^\r\n]+)') { throw '无法从 --inspect 获取设置路径' }
     $probeSettings = $Matches[1]
@@ -574,7 +575,15 @@ foreach ($probeLanguage in @('chinese', 'german')) {
     $probeLanguagePath = Join-Path $probeDirectory 'probe-culture.txt'
     $expectedCulture = if ($probeLanguage -eq 'german') { 'de-DE' } else { 'zh-CN' }
     $probeCultureOk = (Test-Path -LiteralPath $probeLanguagePath) -and ((Get-Content -LiteralPath $probeLanguagePath -Raw).Trim() -eq $expectedCulture)
-    $probeOk = $probeCompleted -and $probeMarkerOk -and $probeCultureOk -and (Test-Path -LiteralPath $probeFailuresPath) -and $probeFailures.Count -eq 0
+    $elements = Join-Path $probeDirectory 'probe-elements.tsv'
+    $seededThemes = @(if (Test-Path -LiteralPath $elements) {
+        Import-Csv -LiteralPath $elements -Delimiter "`t" | Where-Object {
+            $_.screen -eq 'MainWindow.Expanded' -and $_.text -eq '改过的.txt'
+        } | Select-Object -ExpandProperty theme -Unique
+    })
+    $hasFixture = $seededThemes -contains 'Light' -and $seededThemes -contains 'Dark'
+    $probeOk = $probeCompleted -and $probeProcess.ExitCode -eq 0 -and $probeMarkerOk -and $probeCultureOk -and $hasFixture -and (Test-Path -LiteralPath $probeFailuresPath) -and $probeFailures.Count -eq 0
+    $probeDetail = "夹具主题=$($seededThemes -join '/')；$probeDetail"
     if (-not $probeOk) { $probeDetail = "完成=$probeCompleted marker=$probeMarkerOk culture=$probeCultureOk；$probeDetail" }
     Add-Result "--probe 视觉树证人（$probeLanguage）" $probeOk $probeDetail
 }
@@ -654,8 +663,6 @@ if (-not $SkipPublish)
 }
 
 Section '收尾'
-
-Stop-App $app
 
 if (-not $KeepData)
 {

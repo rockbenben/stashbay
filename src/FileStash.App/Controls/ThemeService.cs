@@ -78,7 +78,7 @@ internal static class ThemeService
         {
             WindowEffects.ApplyDarkTitleBar(window, IsDark);
             if (window is FileStash.App.Views.MainWindow shelf)
-                WindowEffects.SetShelfChrome(shelf, shelf.ViewModel.IsCompact);
+                shelf.ApplyShelfChrome();
         }
     }
 

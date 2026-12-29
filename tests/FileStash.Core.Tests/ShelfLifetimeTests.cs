@@ -65,7 +65,7 @@ public sealed class ShelfLifetimeTests
                 INSERT INTO StashEntry (ItemId,RelativePath,IsDirectory,Sha256,Size) VALUES ('item','v5.txt',0,@Hash,@Size);
                 """, new { Source = source, Root = context.Workspace.Root, Size = size, Hash = hash, Now = DateTimeOffset.UtcNow }, cancellationToken: ct));
         }
-        Assert.Equal(6, await context.Migrator.MigrateAsync(ct));
+        Assert.Equal(7, await context.Migrator.MigrateAsync(ct));
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(context.Paths.DatabasePath)!, Path.GetFileName(context.Paths.DatabasePath) + ".schema-v5-*.bak"));
         await ShelfGroupMigration.AdoptLegacyAsync(context.Groups, ct);
         Assert.Equal(1, await new ShelfLifetimeService(context.Groups, context.Stash).DeleteEmptyAsync(ct));
@@ -158,6 +158,35 @@ public sealed class ShelfLifetimeTests
         var entry = Assert.Single(await context.Entries.GetByItemAsync(moved.Id, ct));
         Assert.True(context.BlobStore.Exists(entry.Sha256!));
         Assert.Equal("keep", File.ReadAllText(file));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedTemporaryGroupCleanupRollsBackTheEntireBatch(bool move)
+    {
+        using var context = new ApplyTestContext();
+        var ct = TestContext.Current.CancellationToken;
+        await context.Migrator.MigrateAsync(ct);
+        var source = await context.Stash.CreateGroupAsync("source", StashGroupKind.Temporary);
+        var target = await context.CreateGroupAsync();
+        var files = new[] { context.Workspace.CreateFile("a.txt", "a"), context.Workspace.CreateFile("b.txt", "b") };
+        var added = await context.Stash.AddAsync(source.Id, files, null, ct);
+        var ids = added.Added.Select(item => item.Id).ToArray();
+        await using var connection = await context.Workspace.ConnectionFactory.OpenAsync(ct);
+        await connection.ExecuteAsync(new CommandDefinition("""
+            CREATE TRIGGER fail_cleanup BEFORE DELETE ON StashGroup
+            BEGIN SELECT RAISE(ABORT, 'cleanup interrupted'); END;
+            """, cancellationToken: ct));
+
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => move
+            ? context.Stash.MoveItemsAsync(ids, target)
+            : context.Stash.RemoveItemsAsync(ids));
+
+        Assert.Equal(ids.Order(), (await context.Items.GetByGroupAsync(source.Id, ct)).Select(item => item.Id).Order());
+        Assert.Empty(await context.Items.GetByGroupAsync(target, ct));
+        foreach (var id in ids)
+            Assert.Single(await context.Entries.GetByItemAsync(id, ct));
     }
 
     [Fact]

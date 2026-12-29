@@ -50,7 +50,7 @@ public sealed class AppSettings
     /// <summary>管理员登录任务的延迟秒数，0–300，默认 3 秒。</summary>
     public int AdministratorStartupDelaySeconds { get; set; } = 3;
 
-    /// <summary>启动时最小化到系统托盘。</summary>
+    /// <summary>开机自启时最小化到系统托盘（仅对登录自启生效，默认开启）。</summary>
     public bool MinimizeToTray { get; set; } = true;
 
     /// <summary>关闭窗口时最小化到托盘而不是直接退出应用。</summary>
@@ -88,6 +88,9 @@ public sealed class AppSettings
 
     /// <summary>上次选中的组。</summary>
     public string? LastGroupId { get; set; }
+
+    /// <summary>上一次写回选择的目录；只在切到"指定路径"/"其他根目录"时预填，默认仍是原位置。</summary>
+    public string? LastTargetDirectory { get; set; }
 
     /// <summary>
     /// 界面语言。
