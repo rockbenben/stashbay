@@ -33,7 +33,9 @@ function Read-GitHubJson {
 }
 
 function Assert-TagCommit {
-    $source = Read-GitHubJson "repos/$repo/commits/tags/$Tag"
+    # Fully qualify the tag ref: tags/vX.Y.Z is not a commit ref accepted by GitHub.
+    # A bare vX.Y.Z could resolve a same-named branch instead of the release tag.
+    $source = Read-GitHubJson "repos/$repo/commits/refs/tags/$Tag"
     if ($source.sha -cne $Commit) { throw "Tag $Tag no longer points to the verified commit $Commit" }
 }
 

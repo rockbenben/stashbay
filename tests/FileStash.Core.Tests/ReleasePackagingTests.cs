@@ -169,6 +169,69 @@ public sealed class ReleasePackagingTests
         Assert.Equal(padded, FileVersionInfo.GetVersionInfo(destination).ProductVersion);
     }
 
+    [Fact]
+    public async Task PublicationMustResolveTheFullyQualifiedTagAndFailClosed()
+    {
+        var repository = new DirectoryInfo(AppContext.BaseDirectory);
+        while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "FileStash.sln")))
+            repository = repository.Parent;
+        Assert.NotNull(repository);
+        // Exercise the actual publication guard function. No remote writes or
+        // network requests are issued, and the rest of the publication entrypoint
+        // cannot run in this test.
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:STASHBAY_TEST_PUBLISH_SCRIPT, [ref]$tokens, [ref]$errors)
+            if ($errors) { throw ($errors -join "`n") }
+            $function = $ast.Find({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Assert-TagCommit'
+            }, $true)
+            if (!$function) { throw 'Tag guard missing' }
+            . ([scriptblock]::Create($function.Extent.Text))
+            $repo = 'rockbenben/stashbay'
+            $Tag = 'v1.1.0'
+            $Commit = 'a' * 40
+            function Read-GitHubJson([string]$Endpoint) {
+                if ($Endpoint -cne 'repos/rockbenben/stashbay/commits/refs/tags/v1.1.0') {
+                    throw "Wrong ref: $Endpoint"
+                }
+                if ($script:apiError) { throw 'Mock API failure' }
+                return @{ sha = $script:remoteCommit }
+            }
+            $script:remoteCommit = $Commit
+            Assert-TagCommit
+            $script:remoteCommit = 'b' * 40
+            try { Assert-TagCommit; throw 'Wrong commit was accepted' }
+            catch { if ($_.Exception.Message -notmatch 'no longer points to the verified commit') { throw } }
+            $script:remoteCommit = $Commit
+            $script:apiError = $true
+            try { Assert-TagCommit; throw 'API failure was ignored' }
+            catch { if ($_.Exception.Message -cne 'Mock API failure') { throw } }
+            exit 0
+            """;
+        var start = new ProcessStartInfo("pwsh")
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        start.Environment["STASHBAY_TEST_PUBLISH_SCRIPT"] =
+            Path.Combine(repository.FullName, "tools", "publish-release.ps1");
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand",
+            Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) })
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        Assert.True(process.ExitCode == 0, await output + await error);
+    }
+
     // Minimal PE headers exercise the inventory gate; real release smoke verifies embedded SQLite.
     private static void WritePe(string path, ushort machine)
     {
