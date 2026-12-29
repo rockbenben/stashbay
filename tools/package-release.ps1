@@ -71,11 +71,9 @@ $Installer = (Resolve-Path -LiteralPath $Installer).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $outputRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $installerAsset = Join-Path $outputRoot "$AppName-$Tag-setup.exe"
-$sameBytes = (Test-Path -LiteralPath $installerAsset -PathType Leaf) -and ((Get-FileHash -LiteralPath $Installer).Hash -eq (Get-FileHash -LiteralPath $installerAsset).Hash)
-if (-not $sameBytes) { Copy-Item -LiteralPath $Installer -Destination $installerAsset -Force }
-$Installer = $installerAsset
-$assets = @($Installer)
-$executables = @($Installer)
+$assets = @()
+$executables = @()
+$expectedVersion = $Tag.Substring(1)
 
 function Assert-PeArchitecture([string]$File, [int]$Expected) {
     $stream = [IO.File]::OpenRead($File)
@@ -113,6 +111,20 @@ foreach ($arch in $architectures) {
         $executables += $exe
     }
 }
+# Validate every input before writing named release assets. Application builds may
+# append Git commit metadata; the published product version must still equal the tag.
+foreach ($file in @($executables) + @($Installer)) {
+    $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductVersion
+    if (($productVersion -split '\+', 2)[0] -cne $expectedVersion) {
+        throw "Expected product version $expectedVersion in $file, got '$productVersion'"
+    }
+}
+$sameBytes = (Test-Path -LiteralPath $installerAsset -PathType Leaf) -and ((Get-FileHash -LiteralPath $Installer).Hash -eq (Get-FileHash -LiteralPath $installerAsset).Hash)
+if (-not $sameBytes) { Copy-Item -LiteralPath $Installer -Destination $installerAsset -Force }
+$Installer = $installerAsset
+$assets += $Installer
+$executables += $Installer
+
 # Check the selected applications and installer before packing or hashing.
 $signatures = @($executables | Get-AuthenticodeSignature)
 $signedCount = @($signatures | Where-Object Status -eq Valid).Count
