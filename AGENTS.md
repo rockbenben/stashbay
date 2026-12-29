@@ -54,14 +54,14 @@ Edit the HTML sources and regenerate the PNG and ICO files. Keep the teal, grey,
 
 | Source | Generated assets |
 | --- | --- |
-| `assets/icon.html` | `assets/logo.png`, `assets/app.ico`, `assets/favicon.ico`, `src/FileStash.App/Resources/app.ico` |
+| `assets/icon.html`, `assets/icon-small.html` (16–32px) | `assets/logo.png`, `assets/app.ico`, `assets/favicon.ico`, `src/FileStash.App/Resources/app.ico` |
 | `assets/shelf.html` | `assets/shelf.png` (Chinese), `assets/shelf-en.png` (English) |
 | `assets/social-preview.html` | `assets/social-preview.png` (1200×630) |
 
 ```powershell
 $skill = "$env:USERPROFILE\.agents\skills\html-shot"
 node "$skill/render.mjs" assets/icon.html assets/logo.png --width 1024 --height 1024 --offline --transparent
-node "$skill/icons.mjs" assets/icon.html artifacts/brand --preset electron --only ico --offline
+node "$skill/icons.mjs" assets/icon.html artifacts/brand --preset electron --only ico --offline --ico-frame 16=assets/icon-small.html --ico-frame 20=assets/icon-small.html --ico-frame 24=assets/icon-small.html --ico-frame 32=assets/icon-small.html --ico-frame 40=assets/icon.html --ico-frame 48=assets/icon.html --ico-frame 64=assets/icon.html --ico-frame 72=assets/icon.html --ico-frame 96=assets/icon.html --ico-frame 128=assets/icon.html --ico-frame 256=assets/icon.html
 Copy-Item artifacts/brand/icon.ico assets/app.ico -Force
 Copy-Item artifacts/brand/icon.ico assets/favicon.ico -Force
 Copy-Item artifacts/brand/icon.ico src/FileStash.App/Resources/app.ico -Force
