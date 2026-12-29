@@ -1,6 +1,9 @@
 #Requires -Version 7.4
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Executable)
+param(
+    [Parameter(Mandatory)][string]$Executable,
+    [switch]$NoShellTray
+)
 
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Executable).ProviderPath
@@ -11,6 +14,12 @@ try {
     $environment = @{ TEMP = $temp; TMP = $temp; APPDATA = $data; LOCALAPPDATA = $data }
     $environment.STASHBAY_HOME = $data
     $environment.STASHBAY_NO_SHELL_INTEGRATION = '1'
+    if ($NoShellTray) {
+        # Fresh-user installer smoke has no interactive notification area.
+        # SmokeRunner still validates the packaged tray icon resource.
+        $environment.WPF_SMOKE_NO_TRAY = '1'
+        Write-Host 'Smoke: notification-area registration unavailable in this profile; tray icon resource is still checked.'
+    }
     $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -ArgumentList '--smoke' -Environment $environment -WindowStyle Hidden -PassThru
     try {
         if (-not $process.WaitForExit(180000)) {

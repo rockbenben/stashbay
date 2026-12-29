@@ -87,7 +87,8 @@ $setup = Start-Process $Installer -ArgumentList "$flags /SP- /DIR=`"$install`"" 
 if ($setup.ExitCode) { throw "Installer exited $($setup.ExitCode)" }
 $exe = Join-Path $install 'StashBay.exe'
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $ExpectedHash) { throw 'Installed executable differs from the published x64 build' }
-& "$PSScriptRoot/test-release-smoke.ps1" -Executable $exe
+# Start-Process -Credential uses a fresh profile without its own interactive Explorer tray.
+& "$PSScriptRoot/test-release-smoke.ps1" -Executable $exe -NoShellTray
 
 $registrations = @(Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*' |
     Where-Object { $_.InstallLocation -and $_.InstallLocation.TrimEnd('\') -eq $install })
