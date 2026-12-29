@@ -150,8 +150,19 @@ foreach ($arch in $architectures) {
         try {
             Get-ChildItem -LiteralPath $directory -Force | Where-Object { $_.Extension -ne '.pdb' } |
                 Copy-Item -Destination $stage -Recurse -Force
-            tar -a -c -f $zip -C $stage .
+            # Explicit root entries avoid ./ paths that some portable-package validators reject.
+            $entries = @(Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty Name)
+            tar -a -c -f $zip -C $stage -- @entries
             if ($LASTEXITCODE) { throw "Archive failed: $zip" }
+            # Inspect stored names before extraction; extractors can silently normalize ./ paths.
+            $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+            try {
+                $names = @($archive.Entries | Select-Object -ExpandProperty FullName)
+                if (@($names | Where-Object { $_ -ceq "$AppName.exe" }).Count -ne 1 -or
+                    @($names | Where-Object { $_ -match '^\.[/\\]' }).Count) {
+                    throw "ZIP entry layout mismatch: $zip"
+                }
+            } finally { $archive.Dispose() }
             $unpacked = Join-Path $sandbox "verify-$arch$form"
             New-Item -ItemType Directory -Path $unpacked -Force | Out-Null
             tar -x -f $zip -C $unpacked
