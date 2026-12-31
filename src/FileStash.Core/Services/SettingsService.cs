@@ -18,6 +18,7 @@ public sealed class SettingsService : ISettingsService
     };
 
     private readonly string _settingsPath;
+    private bool _readFailed;
 
     public SettingsService(AppPaths paths)
     {
@@ -42,16 +43,15 @@ public sealed class SettingsService : ISettingsService
 
     public void Load()
     {
-        if (!File.Exists(_settingsPath))
-        {
-            Current = new AppSettings();
-            return;
-        }
-
+        _readFailed = false;
         try
         {
             var json = File.ReadAllText(_settingsPath);
-            Current = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            Current = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? throw new JsonException();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            Current = new AppSettings();
         }
         catch (JsonException)
         {
@@ -61,6 +61,8 @@ public sealed class SettingsService : ISettingsService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // 关窗或切换视图会自动保存，锁释放后仍须先重新读取原配置。
+            _readFailed = true;
             Current = new AppSettings();
         }
     }
@@ -68,6 +70,7 @@ public sealed class SettingsService : ISettingsService
     public void Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        if (_readFailed) throw new IOException("Cannot overwrite unreadable settings. Restart StashBay to reload.");
 
         var directory = Path.GetDirectoryName(_settingsPath);
         if (!string.IsNullOrEmpty(directory))

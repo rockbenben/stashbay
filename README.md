@@ -108,6 +108,8 @@ A lightweight local file transit station for Windows. No account, telemetry, or 
 
 ## Known Limitations
 
+If another program locks the settings file at startup, StashBay uses defaults without overwriting the file. Release the lock and restart StashBay before changing preferences.
+
 * **Windows exclusive**: Deeply integrated with Windows Shell, DWM composition, and access control; no cross-platform version planned.
 * **Snapshots, not links**: Content is snapshotted immediately when stashed; modifying original files does not alter stashed copies.
 * **Single instance**: Re-launching passes arguments to the running tray instance rather than creating redundant processes.

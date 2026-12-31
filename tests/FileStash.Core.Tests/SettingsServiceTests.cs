@@ -122,6 +122,19 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Failed_read_cannot_overwrite_settings_after_unlock()
+    {
+        _service.Save(new AppSettings { LastGroupId = "original" });
+        using (File.Open(_paths.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            _service.Load();
+        Assert.NotEqual("original", _service.Current.LastGroupId);
+        Assert.Throws<IOException>(() => _service.Save(_service.Current.Clone()));
+        _service.Load();
+        Assert.Equal("original", _service.Current.LastGroupId);
+        _service.Save(_service.Current);
+    }
+
+    [Fact]
     public void LockedSettingsFilePreservesTheLastCommittedValue()
     {
         _service.Save(new AppSettings { LastGroupId = "original" });
